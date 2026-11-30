@@ -178,6 +178,8 @@ private:
     bool linear = false;
     double otDt = 0, otW = 0, otPerSat = 0, otLambda = 0;  // the output transformer: 1 / rate, 2 pi low_hz, 1 / flux at saturation, flux
     mutable double triedY = 0;                             // the pair's output in the last peek()
+    bool speaker = false;  // speaker_hz > 0: the tubes drive a speaker's impedance, not a plain resistor
+    Iir load;              // that impedance against the plain resistor (with the tubes' plate resistance across it)
     double shiftAmount = 0, shiftAttack = 0, shiftRelease = 0, sa = 0, sb = 0;
     double h = 1.0;
     PushPull::Supply supply;  // tubes.supply (h)

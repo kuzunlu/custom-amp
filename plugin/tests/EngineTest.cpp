@@ -386,6 +386,50 @@ void transformerChecks()
                + juce::String (third, 1) + "%");
 }
 
+void speakerChecks()
+{
+    std::cout << "Speaker load: the power tubes drive a speaker's impedance\n";
+    const double rate = 192000.0;
+    const auto pair = [rate] (const juce::String& speaker, double freq, double amount)
+    {
+        const juce::String power = R"({ "type": "power", "tube": "EL34", "plate_v": 450, "bias_v": -45, "raa_ohms": 3400, "coupling_nf": 0)"
+                                   + (speaker.isNotEmpty() ? ", " + speaker : juce::String()) + " }";
+        const auto chain = amount > 0 ? R"([ { "type": "feedback", "amount": )" + juce::String (amount) + R"(, "chain": [ )" + power + " ] } ]"
+                                      : "[ " + power + " ]";
+        return tone (runJson (chain, sine (freq, 1.0, 1.0, rate), rate), freq, rate);
+    };
+    const auto db = [] (double v) { return 20 * std::log10 (v); };
+
+    // Small signal, no feedback: with the speaker against without = |z || k| / |1 || k| (k = 2 rp / raa).
+    const double k = 2 * 15e3 / 3400, re = 0.8, w0 = 2 * pi * 100, q = 3, rm = 5 - re, le = re / (2 * pi * 1500);
+    const auto theory = [&] (double f)
+    {
+        const std::complex<double> s (0.0, 2 * pi * f);
+        const auto z = re + le * s + rm * (w0 / q) * s / (s * s + (w0 / q) * s + w0 * w0);
+        return db (std::abs (z * (k + 1) / (k + z)));
+    };
+    const juce::String speaker = R"("speaker_hz": 100)";
+    juce::String measured, expected;
+    double worst = 0.0;
+
+    for (double f : { 50.0, 100.0, 400.0, 1000.0, 5000.0 })
+    {
+        const double got = db (pair (speaker, f, 0) / pair ({}, f, 0));
+        worst = std::max (worst, std::abs (got - theory (f)));
+        measured << juce::String (got, 2) << " ";
+        expected << juce::String (theory (f), 2) << " ";
+    }
+
+    check (worst < 0.05, "no feedback, small signal at 50 100 400 1000 5000 Hz: " + measured + "dB (theory " + expected.trim() + ")");
+
+    // With negative feedback (the speaker inside the loop, as in a real amp) the bump and the treble rise shrink.
+    const auto bump = [&] (double amount, double f) { return db (pair (speaker, f, amount) / pair ({}, f, amount)) - db (pair (speaker, 1000, amount) / pair ({}, 1000, amount)); };
+    const double open100 = bump (0, 100), loop100 = bump (1, 100), open5k = bump (0, 5000), loop5k = bump (1, 5000);
+    check (loop100 > 0.5 && loop100 < open100 - 3 && loop5k < open5k - 3,
+           "with feedback (amount 1) against 1 kHz: 100 Hz +" + juce::String (open100, 1) + " dB -> +" + juce::String (loop100, 1)
+               + " dB, 5 kHz +" + juce::String (open5k, 1) + " -> +" + juce::String (loop5k, 1) + " dB");
+}
+
 // A slowly dying note (harmonics fall faster), like a plucked string: 0.3 V peak.
 std::vector<double> dyingNote (double freq, double seconds, double rate)
 {
@@ -2233,6 +2277,7 @@ int main (int argc, char* argv[])
             powerChecks();
             preampSupplyChecks();
             transformerChecks();
+            speakerChecks();
             biasShiftChecks();
             linearTwinChecks();
             stringsChecks();

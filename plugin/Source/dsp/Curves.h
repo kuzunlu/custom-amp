@@ -121,10 +121,21 @@ struct PushPull
     // draw = the current both tubes take from the supply, in amps (the scaling rule above: h^1.35 * I(vg / h)).
     double shape (double x, const Supply& s, double sa, double sb, double& draw) const noexcept
     {
+        return limit (difference (x, s, sa, sb, draw), s);
+    }
+
+    // shape in two steps, so a speaker load can go between them: the two tubes' current difference (in units of the
+    // limit), then the limit (the plate swing can not go past what the supply gives).
+    double difference (double x, const Supply& s, double sa, double sb, double& draw) const noexcept
+    {
         const double ia = lookup (gridClamp (bias + sa + x) * s.perH);
         const double ib = lookup (gridClamp (bias + sb - x) * s.perH) * weaker;
         draw = (ia + ib) * s.hPow;
-        const double v = (ia - ib) * s.in;
+        return (ia - ib) * s.in;
+    }
+
+    static double limit (double v, const Supply& s) noexcept
+    {
         return s.out * v / std::sqrt (std::sqrt (1 + v * v * v * v));
     }
 
@@ -140,6 +151,7 @@ struct PushPull
     std::vector<double> current;
     double lo = -400.0, step = 0.05, perVolt = 20.0;  // perVolt = 1 / step
     double bias = -45, quarter = 850, vmax = 1, scale = 1, weaker = 1;
+    double rp = 15e3;  // plate resistance (datasheet), of all the pairs in parallel
     double idleMa = 0, idleWatts = 0, maxWatts = 0;  // idle current and heat per tube, output of all of them
     int pairs = 1;
 };

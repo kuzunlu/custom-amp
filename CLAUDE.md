@@ -142,6 +142,25 @@ commit. (Checked: a 0.1 dB change of brit_800's master shows as -43 dB, so it fa
   preset's notes say so): silicon 80 ohm / 50 uF (brit_800, brit_plexi), silicon stiff 60 / 100 (german_high_gain,
   us_hotrod_lead), GZ34 170 / 70 (us_blackface_clean), GZ34 170 / 32 (brit_top_boost), two 5U4G 200 / 47
   (us_modern_high_gain). The simple presets (clean, crunch, high_gain) keep their sag block (no push-pull pair).
+  **Speaker load** (`speaker_hz` > 0, 2026-11-30, the user picked it from a list of ideas): the tubes drive a speaker's
+  impedance instead of a plain resistor. Thiele-Small's electrical side, z = Z / nominal: Re (0.8, fixed: a guess, an
+  8 ohm speaker measures about 6.4 ohm) + Le s (`speaker_rise_hz`: Le s = Re there) + the cone's resonance as a parallel
+  R, L, C (`speaker_hz`, `speaker_peak` = z at resonance, `speaker_q`). The tubes are current sources (Koren's pentode
+  model: current from the grid only) with their plate resistance across the load: swing x (z || k) / (1 || k), k = 2 rp
+  / raa (rp / pairs), so z = 1 gives the old output exactly. The filter (`Iir`, bilinear at the core rate, `bilinear()`
+  in Circuit.cpp: the same steps as `digitalFilter`, a copy, could be shared) sits between `PushPull::difference` and
+  `PushPull::limit` (shape split in two, bit-identical), so the supply still limits the voltage (a high impedance clips
+  sooner). In a loop it uses peek/commit and its b0 joins `maxSlope` (about 6.5 at 192 kHz; the presets' 8 kHz post
+  low-passes keep the product small). rp: DATASHEET values remembered, not checked against the sheets here (EL34 15k,
+  6L6GC 22.5k, EL84 38k, 6V6GT 52k, KT88 12k, 6550 15k); Koren's model itself gives about 320k for an EL34 at 450 V (its
+  atan knee is flat there). Not modelled: class AB (one tube alone sees half the load and only its own rp), the speaker's
+  semi-inductance (a real one rises slower than Le above about 5 kHz), the transformer's leakage. Checked (EngineTest, 192
+  kHz, EL34 pair, 100 Hz / peak 5 / Q 3 / rise 1500): small signal 2.60 11.01 -1.29 -0.79 8.69 dB at 50 100 400 1000
+  5000 Hz (theory 2.60 11.01 -1.29 -0.79 8.67); with feedback (amount 1) 100 Hz against 1 kHz +11.8 -> +3.7 dB, 5 kHz
+  +9.5 -> +4.0. `tests/presets/speaker_load.json` (brit_top_boost with it) has a reference recording. No built-in preset
+  uses it yet (their sound is unchanged). On the riff (auto level, so only the balance): brit_top_boost low +0.8 / mid
+  -1.8 / high -1.0 dB, brit_800 +0.9 / -1.9 / -2.1 (both play the power tubes into clipping, where the supply sets the
+  voltage, so far less than the small-signal +11 dB). CPU: brit_800 9.7 -> 10.5%, brit_top_boost the same.
 - **Bias shift** (in gain): `g = drive*x/h + bias`; the curve gets `g + s`. When `g + s > 1` (past the top of
   the curve; really `g + s > top`), `s` drops by `bias_shift * attack * (g + s - 1)`; every sample it also drifts back to 0 with the
   release time. `s` is worked out per sample, in `process` and in the loop's `peek`/`commitTried`.

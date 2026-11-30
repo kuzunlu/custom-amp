@@ -1,0 +1,101 @@
+{
+  "name": "Test: speaker load (top boost style, no feedback loop)",
+  "notes": "brit_top_boost with the power tubes driving a speaker (speaker_hz 100, the other speaker settings at their defaults) instead of a plain resistor. Only for the reference recording: no built-in preset uses the speaker load yet.",
+  "chain": [
+    {
+      "type": "gain",
+      "id": "v1",
+      "curve": "triode",
+      "tube": "12AX7",
+      "plate_v": 250,
+      "plate_ohms": 220000.0,
+      "bias_v": -1.5,
+      "plate_volts": true
+    },
+    {
+      "type": "eq",
+      "id": "volume",
+      "level_db": -14
+    },
+    {
+      "type": "gain",
+      "id": "top_boost",
+      "curve": "triode",
+      "tube": "12AX7",
+      "plate_v": 250,
+      "plate_ohms": 220000.0,
+      "bias_v": -1.5,
+      "plate_volts": true,
+      "bias_shift": 0.3
+    },
+    {
+      "type": "gain",
+      "id": "cathode_follower",
+      "coupling_nf": 0,
+      "curve": "custom",
+      "top": 40,
+      "top_softness": 0.3,
+      "bottom": 200,
+      "bottom_softness": 0.5
+    },
+    {
+      "type": "tonestack",
+      "id": "tone",
+      "style": "top_boost",
+      "treble": 8,
+      "bass": 3
+    },
+    {
+      "type": "gain",
+      "id": "pi",
+      "curve": "triode",
+      "tube": "12AX7",
+      "plate_v": 300,
+      "plate_ohms": 100000.0,
+      "bias_v": -1.5,
+      "plate_volts": true,
+      "drive_db": -6,
+      "post": [
+        {
+          "kind": "lowpass",
+          "freq": 6000
+        }
+      ]
+    },
+    {
+      "type": "power",
+      "id": "pa",
+      "tube": "EL84",
+      "plate_v": 320,
+      "bias_v": -13,
+      "raa_ohms": 8000,
+      "supply_ohms": 170,
+      "supply_uf": 32,
+      "preamp_targets": [
+        "v1",
+        "top_boost",
+        "cathode_follower",
+        "pi"
+      ],
+      "preamp_filter_ms": 100,
+      "transformer_sat_hz": 70,
+      "coupling_nf": 36.17,
+      "post": [
+        {
+          "kind": "highpass1",
+          "freq": 70
+        },
+        {
+          "kind": "lowpass",
+          "freq": 9000
+        }
+      ],
+      "bias_shift": 0.4,
+      "speaker_hz": 100
+    },
+    {
+      "type": "ir",
+      "file": "audio/fake_4x12.wav"
+    }
+  ]
+}

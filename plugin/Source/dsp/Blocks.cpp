@@ -385,7 +385,8 @@ Power::Power (const Cfg& cfg, const BuildContext& ctx)
     : LoopBlock (cfg, { "tube", "plate_v", "screen_v", "bias_v", "raa_ohms", "mismatch", "drive_db", "level_db",
                         "pre", "post", "oversample", "bias_shift", "shift_attack_ms", "shift_release_ms",
                         "supply_ohms", "supply_uf", "preamp_targets", "preamp_filter_ms", "transformer_low_hz",
-                        "transformer_sat_hz", "pairs", "coupling_nf", "grid_ohms", "linear" })
+                        "transformer_sat_hz", "pairs", "coupling_nf", "grid_ohms", "linear", "speaker_hz", "speaker_peak",
+                        "speaker_q", "speaker_rise_hz" })
 {
     const double plateV = cfg.number ("plate_v", 450.0);
     const double screenV = cfg.number ("screen_v", 0.0);
@@ -395,6 +396,42 @@ Power::Power (const Cfg& cfg, const BuildContext& ctx)
     supply = tubes.supply (1.0);
     double idleDraw = 0.0;
     offset = tubes.shape (0.0, supply, 0.0, 0.0, idleDraw);  // mismatched tubes leave a step at rest
+
+    // The speaker as the load (Thiele-Small's electrical side): the voice coil's resistance Re and inductance Le in
+    // series with the cone's resonance (a parallel R, L, C: peak, Q). z = Z / the nominal impedance raa_ohms is quoted
+    // at. The tubes are current sources with their plate resistance across the load (2 rp plate to plate), so the
+    // plate swing follows z || k (k = 2 rp / raa), divided by 1 || k: a plain resistor (z = 1) gives exactly the old
+    // output. Without negative feedback the swing rises where the speaker's impedance does (the resonance, the highs).
+    const double speakerHz = cfg.number ("speaker_hz", 0.0), peak = cfg.number ("speaker_peak", 5.0);
+    const double q = cfg.number ("speaker_q", 3.0), riseHz = cfg.number ("speaker_rise_hz", 1500.0);
+
+    if (speakerHz != 0 && (speakerHz < 20 || speakerHz > 500 || peak <= 1 || peak > 20 || q <= 0 || riseHz <= 0))
+        throw PresetError ("power: speaker_hz must be 0 (a plain resistor) or from 20 to 500, speaker_peak above 1 (up to 20), "
+                           "speaker_q and speaker_rise_hz above 0");
+
+    if (speakerHz != 0)
+    {
+        const double re = 0.8;  // the voice coil's resistance against the nominal (an 8 ohm speaker: about 6.4 ohm)
+        const double w0 = 2 * juce::MathConstants<double>::pi * speakerHz, le = re / (2 * juce::MathConstants<double>::pi * riseHz);
+        const double rm = peak - re, k = 2 * tubes.rp / cfg.number ("raa_ohms", 3400.0);
+        // z (s) = Re + Le s + rm (w0 / q) s / (s^2 + (w0 / q) s + w0^2): numerator and denominator, from s^0 up.
+        const std::vector<double> d { w0 * w0, w0 / q, 1.0 };
+        const std::vector<double> nz { re * w0 * w0, re * w0 / q + le * w0 * w0 + rm * w0 / q, re + le * w0 / q, le };
+        std::vector<double> num, den;
+
+        for (size_t i = 0; i < 4; ++i)
+        {
+            num.push_back ((k + 1) * nz[i]);
+            den.push_back (nz[i] + (i < 3 ? k * d[i] : 0.0));
+        }
+
+        std::vector<double> b, a;
+        bilinear (num, den, ctx.rate, b, a);
+        load = Iir (b, a);
+        speaker = true;
+        double unused = 0.0;
+        offset = tubes.limit (tubes.difference (0.0, supply, 0.0, 0.0, unused) * (k + 1) * re / (k + re), supply);  // z (0) = Re
+    }
 
     // C++ only: the power supply as a filter capacitor charged through the rectifier and transformer resistance.
     // plate_v stays the voltage at idle, so the supply with no load at all is a little higher.
@@ -469,6 +506,10 @@ void Power::reset() noexcept
 {
     pre.reset();
     post.reset();
+
+    if (speaker)
+        load.reset();
+
     sa = sb = 0.0;
     h = 1.0;
     supply = tubes.supply (1.0);
@@ -523,7 +564,9 @@ void Power::process (double* x, int n) noexcept
         const double v = pre.tick (x[i]) * drive;
         setHeadroom (headroom != nullptr ? headroom[i] : 1.0);
         double draw = idleCurrent;
-        const double y = linear ? linSlope * v : tubes.shape (v, supply, sa, sb, draw) - offset;
+        const double y = linear    ? (speaker ? load.tick (linSlope * v) : linSlope * v)
+                         : speaker ? PushPull::limit (load.tick (tubes.difference (v, supply, sa, sb, draw)), supply) - offset
+                                   : tubes.shape (v, supply, sa, sb, draw) - offset;
 
         if (shiftAmount != 0)
             nextShifts (v);
@@ -560,7 +603,9 @@ double Power::peek (double v) const noexcept
     const double u = pre.peek (v) * drive;
     triedU = u;
     triedDraw = idleCurrent;
-    triedY = linear ? linSlope * u : tubes.shape (u, supply, sa, sb, triedDraw) - offset;
+    triedY = linear    ? (speaker ? load.peek (linSlope * u) : linSlope * u)
+             : speaker ? PushPull::limit (load.peek (tubes.difference (u, supply, sa, sb, triedDraw)), supply) - offset
+                       : tubes.shape (u, supply, sa, sb, triedDraw) - offset;
     return post.peek (transformer (triedY)) * level;
 }
 
@@ -576,6 +621,9 @@ void Power::commitTried() noexcept
 
     otLambda = nextFlux (triedY);
     post.commitTried();
+
+    if (speaker)
+        load.commitTried();
 }
 
 juce::String Power::describe() const
@@ -832,7 +880,7 @@ double Gain::maxSlope() const
 double Power::maxSlope() const
 {
     const double pair = steepest ([this] (double x) { return tubes.unlimited (x); }, 4 * std::abs (tubes.bias));
-    return firstGain (pre) * drive * pair * firstGain (post) * level;
+    return firstGain (pre) * drive * pair * (speaker ? std::abs (load.b[0]) : 1.0) * firstGain (post) * level;
 }
 
 Feedback::Feedback (const Cfg& cfg, const BuildContext& ctx) : Block (cfg, { "amount", "path", "chain", "oversample", "level_db" })

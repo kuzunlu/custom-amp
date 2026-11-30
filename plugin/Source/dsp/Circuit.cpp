@@ -221,4 +221,39 @@ void digitalFilter (const std::vector<Part>& parts, double rate, double sourceOh
     }
 }
 
+void bilinear (const std::vector<double>& num, const std::vector<double>& den, double rate,
+               std::vector<double>& b, std::vector<double>& a)
+{
+    // The same steps as in digitalFilter: s = 2*sr*(1 - 1/z)/(1 + 1/z).
+    const size_t n = den.size() - 1;
+    const double k = 2.0 * rate;
+    b.assign (n + 1, 0.0);
+    a.assign (n + 1, 0.0);
+
+    for (size_t power = 0; power <= n; ++power)
+    {
+        std::vector<double> term { std::pow (k, (double) power) };
+
+        for (size_t i = 0; i < power; ++i)
+            term = convolve (term, { 1.0, -1.0 });
+
+        for (size_t i = 0; i < n - power; ++i)
+            term = convolve (term, { 1.0, 1.0 });
+
+        for (size_t i = 0; i <= n; ++i)
+        {
+            b[i] += (power < num.size() ? num[power] : 0.0) * term[i];
+            a[i] += den[power] * term[i];
+        }
+    }
+
+    const double a0 = a[0];
+
+    for (size_t i = 0; i <= n; ++i)
+    {
+        b[i] /= a0;
+        a[i] /= a0;
+    }
+}
+
 } // namespace amp
