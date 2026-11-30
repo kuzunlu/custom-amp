@@ -77,6 +77,8 @@ Mouth::Mouth (const Cfg& cfg, const BuildContext& ctx, const Shape* shape)
 
         if (cm < 8 || cm > 30)
             throw PresetError ("mouth: tune must be from 572 Hz (D5, a 30 cm tract) to 2144 Hz (C7, 8 cm), got " + juce::String (hz, 1) + " Hz");
+
+        tuned = true;
     }
 
     if (vowel < 0 || vowel > 4 || std::abs (follow) > 4)
@@ -92,9 +94,33 @@ Mouth::Mouth (const Cfg& cfg, const BuildContext& ctx, const Shape* shape)
     delay = std::max (1, juce::roundToInt (rate / 96000.0));
     sections = std::max (4, juce::roundToInt (cm / 100 * rate / (soundSpeed * delay)));
     length = sections * delay * soundSpeed / rate;
+
+    // tune: whole sections, and the rest of the round trip as a delay at the glottis: whole samples, then a 1st-order
+    // Thiran all-pass for the fraction (best between 0.5 and 1.5 samples), so the length is exact, not 0.36 cm steps.
+    if (tuned)
+    {
+        const double exact = cm / 100 * rate / (soundSpeed * delay);
+        sections = (int) exact;
+        double extra = 2 * (exact - sections) * delay;  // samples, there and back
+
+        if (extra < 0.5)
+        {
+            --sections;
+            extra += 2 * delay;
+        }
+
+        const int whole = (int) (extra - 0.5);
+        const double fraction = extra - whole;
+        glottalLine.assign ((size_t) whole, 0.0);
+        thiran = (1 - fraction) / (1 + fraction);
+        length = exact * delay * soundSpeed / rate;
+    }
+
     fixedShape = shape != nullptr;
     custom = shape != nullptr ? *shape : Shape {};
     reflect.assign ((size_t) sections - 1, 0.0);
+    reflectFrom.assign ((size_t) sections - 1, 0.0);
+    reflectStep.assign ((size_t) sections - 1, 0.0);
     fwd.assign ((size_t) (sections * delay), 0.0);
     bwd.assign ((size_t) (sections * delay), 0.0);
     outF.assign ((size_t) sections, 0.0);
@@ -151,8 +177,9 @@ void Mouth::reset() noexcept
 {
     std::fill (fwd.begin(), fwd.end(), 0.0);
     std::fill (bwd.begin(), bwd.end(), 0.0);
-    at = untilShape = 0;
-    lastLip = level = loudest = lipState = 0.0;
+    at = untilShape = glottalAt = stepsLeft = 0;
+    lastLip = level = loudest = lipState = thiranIn = thiranOut = 0.0;
+    std::fill (glottalLine.begin(), glottalLine.end(), 0.0);
     setShape (vowel);
 }
 
@@ -213,7 +240,29 @@ void Mouth::process (double* x, int n) noexcept
                 // (when "the loudest lately" is that note itself) swung the whole range in one step, and the tube gave a
                 // burst 14 dB (talking guitar) to 25 dB (overtone singer) above the rest of the playing.
                 const double target = juce::jlimit (0.0, 4.0, vowel + follow * (loudest > 0 ? level / loudest : 0.0));
+                // ... and gets there a little every sample: jumping to each new shape once per ms made a click each
+                // time, and the lips' radiation (6 dB per octave) made the clicks loud: a moving mouth burst up to
+                // 29 dB above any shape standing still (overtone shapes, follow 4).
+                std::copy (reflect.begin(), reflect.end(), reflectFrom.begin());
+                const double gainFrom = gain;
                 setShape (now + glide * (target - now));
+
+                for (size_t j = 0; j < reflect.size(); ++j)
+                    reflectStep[j] = (reflect[j] - reflectFrom[j]) / shapeEvery;
+
+                std::copy (reflectFrom.begin(), reflectFrom.end(), reflect.begin());
+                gainStep = (gain - gainFrom) / shapeEvery;
+                gain = gainFrom;
+                stepsLeft = shapeEvery;
+            }
+
+            if (stepsLeft > 0)
+            {
+                --stepsLeft;
+                gain += gainStep;
+
+                for (size_t j = 0; j < reflect.size(); ++j)
+                    reflect[j] += reflectStep[j];
             }
         }
 
@@ -224,7 +273,25 @@ void Mouth::process (double* x, int n) noexcept
             outB[(size_t) s] = bwd[(size_t) (s * delay + at)];
         }
 
-        fwd[(size_t) at] = wallLoss * (glottis * outB[0] + in);
+        if (! tuned)
+        {
+            fwd[(size_t) at] = wallLoss * (glottis * outB[0] + in);
+        }
+        else
+        {
+            double back = outB[0];
+
+            if (! glottalLine.empty())
+            {
+                std::swap (back, glottalLine[(size_t) glottalAt]);
+                glottalAt = (glottalAt + 1) % (int) glottalLine.size();
+            }
+
+            const double late = thiran * back + thiranIn - thiran * thiranOut;
+            thiranIn = back;
+            thiranOut = late;
+            fwd[(size_t) at] = wallLoss * (glottis * late + in);
+        }
 
         for (int j = 0; j < last; ++j)
         {

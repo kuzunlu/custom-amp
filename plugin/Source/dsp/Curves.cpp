@@ -147,8 +147,9 @@ Curve makeTriodeCurve (const juce::String& tube, double plateV, double plateOhms
 //==============================================================================
 // Power pentodes: Koren's pentode model, kg1 and kp fitted to each datasheet's class A point
 // rsat: a fully-on tube acts like this resistance.
-// rp: the plate resistance from the datasheet's class A point (Koren's model itself gives far more: about 320k for
-// an EL34 at 450 V, so a speaker load would act on an ideal current source). Used only by the speaker load.
+// rp: the plate resistance from the datasheets at 250 V, class A (the points kg1 and kp were fitted to). Koren's model
+// itself gives far more (about 320k for an EL34 at 450 V), so a speaker load would act on an ideal current source.
+// Used only by the speaker load. At higher plate voltages the sheets give more (6L6GC 33k at 350 V, 6550 27k at 450 V).
 struct PentodeModel { double mu, kg1, kp, rsat, rp; };
 
 static const std::map<juce::String, PentodeModel>& pentodes()
@@ -157,9 +158,9 @@ static const std::map<juce::String, PentodeModel>& pentodes()
         { "EL34", { 11.0, 682.9, 44.0, 490.0, 15e3 } },
         { "6L6GC", { 8.7, 1603.0, 44.8, 520.0, 22.5e3 } },
         { "EL84", { 19.5, 624.0, 158.7, 450.0, 38e3 } },
-        { "6V6GT", { 9.8, 2205.0, 45.0, 830.0, 52e3 } },
+        { "6V6GT", { 9.8, 2205.0, 45.0, 830.0, 50e3 } },
         { "KT88", { 8.0, 911.0, 71.9, 203.0, 12e3 } },
-        { "6550", { 8.2, 938.3, 52.0, 250.0, 15e3 } },
+        { "6550", { 8.2, 938.3, 52.0, 250.0, 12e3 } },
     };
     return tubes;
 }

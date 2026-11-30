@@ -228,13 +228,14 @@ int snapshots (const juce::File& folder)
     p->loadBuiltInPreset ("brit_800.json");
     waitForBuild (*p);
 
-    for (auto [signal, freq, peak, mode, name] :  // mode: 0 time, 1 frequency, 2 curve
+    for (auto [signal, freq, peak, mode, name] :  // mode: 0 time, 1 frequency, 2 curve, 3 response
          { std::tuple { SignalView::Signal::sine, 220.0, 0.1, 0, "signals_sine_soft_time.png" },
            std::tuple { SignalView::Signal::sine, 220.0, 0.5, 0, "signals_sine_hard_time.png" },
            std::tuple { SignalView::Signal::sine, 220.0, 0.1, 1, "signals_sine_soft_spectrum.png" },
            std::tuple { SignalView::Signal::sine, 220.0, 0.5, 1, "signals_sine_hard_spectrum.png" },
            std::tuple { SignalView::Signal::loudSoft, 110.0, 0.5, 0, "signals_loud_soft_time.png" },
-           std::tuple { SignalView::Signal::sine, 220.0, 0.5, 2, "signals_sine_hard_curve.png" } })
+           std::tuple { SignalView::Signal::sine, 220.0, 0.5, 2, "signals_sine_hard_curve.png" },
+           std::tuple { SignalView::Signal::sweep, 220.0, 0.1, 3, "signals_response_soft.png" } })
     {
         std::unique_ptr<juce::AudioProcessorEditor> editor (p->createEditor());
         auto* ed = dynamic_cast<CustomAmpEditor*> (editor.get());
@@ -245,6 +246,9 @@ int snapshots (const juce::File& folder)
 
         if (mode == 2)
             view.setCurveView (true);
+
+        if (mode == 3)
+            view.setResponseView (true);
 
         view.setSignal (signal, freq, peak);
 
@@ -1278,6 +1282,59 @@ int main (int argc, char* argv[])
 
         view.keepAsA (false);
         check (view.heldFor (view.getTraces().back()) == nullptr, "dropping A: no strip has one");
+
+        // Response view: known filters give their known numbers; a hard clipper (no memory) played hard is flat, so the
+        // harmonics it makes are kept out (they land earlier in Farina's impulse response and the window drops them).
+        triode.replaceWithText (R"({ "name": "Filters", "chain": [
+            { "type": "eq", "id": "peak", "bands": [ { "kind": "peak", "freq": 1000, "gain_db": 6, "q": 1 } ] },
+            { "type": "eq", "id": "low", "bands": [ { "kind": "lowpass1", "freq": 2000 } ] } ] })");
+        s->loadPresetFile (triode);
+        waitForBuild (*s);
+        view.setResponseView (true);
+        waitForSignals();
+
+        if (view.getTraces().size() == 3)
+        {
+            const auto& peak = view.getTraces()[1];
+            const auto& low = view.getTraces()[2];
+            const auto at = [] (const std::vector<float>& db, double hz) { return SignalView::responseAt (db, hz); };
+            check (std::abs (at (peak.responseDb, 1000) - 6) < 0.1 && std::abs (at (peak.responseDb, 50)) < 0.1
+                       && std::abs (at (low.responseDb, 2000) + 3.01) < 0.1 && std::abs (at (low.upToHereDb, 1000) - (6 - 0.97)) < 0.15
+                       && std::abs (at (view.getTraces()[0].upToHereDb, 1000)) < 0.05,
+                   "response view: peak eq " + juce::String (at (peak.responseDb, 1000), 2) + " dB at 1 kHz (6), "
+                       + juce::String (at (peak.responseDb, 50), 2) + " at 50 Hz (0); low-pass " + juce::String (at (low.responseDb, 2000), 2)
+                       + " at its 2 kHz corner (-3.01); input to the low-pass's output at 1 kHz " + juce::String (at (low.upToHereDb, 1000), 2)
+                       + " (6 - 0.97); the input " + juce::String (at (view.getTraces()[0].upToHereDb, 1000), 3));
+        }
+        else
+        {
+            check (false, "response view: 3 strips, got " + juce::String ((int) view.getTraces().size()) + " " + view.getProblem());
+        }
+
+        triode.replaceWithText (R"({ "name": "Clip", "chain": [ { "type": "gain", "curve": "hard", "drive_db": 12.0412, "coupling_nf": 0 } ] })");
+        s->loadPresetFile (triode);
+        waitForBuild (*s);
+        waitForSignals();
+
+        if (view.getTraces().size() == 2 && ! view.getTraces()[1].responseDb.empty())
+        {
+            const auto& db = view.getTraces()[1].responseDb;
+            const double at1k = SignalView::responseAt (db, 1000);
+            double worst = 0.0;
+
+            for (int i = 0; i < SignalView::responsePoints; ++i)
+                if (SignalView::responseHz (i) >= 40 && SignalView::responseHz (i) <= 15000)
+                    worst = std::max (worst, std::abs (db[(size_t) i] - at1k));
+
+            check (at1k < 12.0412 - 3 && worst < 0.5, "a hard clip x4 at 0.5 V: " + juce::String (at1k, 2)
+                       + " dB at 1 kHz (12.04 unclipped), flat within " + juce::String (worst, 2) + " dB from 40 Hz to 15 kHz");
+        }
+        else
+        {
+            check (false, "response view of a clipper: no response " + view.getProblem());
+        }
+
+        view.setFrequencyView (false);
 
         // Rectifier sag (supply_ohms): a 40 V loud part, then 10 V, through one EL34 pair.
         view.setFrequencyView (false);

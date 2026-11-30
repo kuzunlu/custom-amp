@@ -64,6 +64,13 @@ private:
     double level = 0, loudest = 0, rise = 0, fall = 0, forget = 0;  // the playing level, against the loudest lately
     int untilShape = 0, shapeEvery = 48;
     double glide = 0.1;  // follow: how far the shape moves towards where the playing points, per reshape (glide_ms; 1 = jump)
+    std::vector<double> reflectFrom, reflectStep;  // follow: each reshape is reached a step per sample, not at once
+    double gainStep = 0;
+    int stepsLeft = 0;
+    bool tuned = false;  // tune set: the rest of the length as a delay at the glottis (whole samples + a Thiran all-pass)
+    std::vector<double> glottalLine;
+    int glottalAt = 0;
+    double thiran = 0, thiranIn = 0, thiranOut = 0;
 };
 
 } // namespace amp

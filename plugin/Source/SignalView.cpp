@@ -2,6 +2,8 @@
 
 #include "Theme.h"
 
+#include <map>
+
 namespace
 {
 const double analysisSeconds = 0.171;  // what the spectrum looks at: 2^16 samples at 384 kHz (5.9 Hz per bin)
@@ -53,6 +55,140 @@ void listBlocks (const juce::var& list, int indent, std::vector<SignalView::Trac
             for (auto& path : *block["paths"].getArray())
                 listBlocks (path["chain"], indent + 1, out);
     }
+}
+
+// The sweep for the response view: exponential (Farina), 10 Hz up to near the top of the session's band in 0.5 s, then
+// 0.35 s of silence for what rings on.
+const double sweepSeconds = 0.5, sweepTail = 0.35, sweepLowHz = 10.0;
+
+double sweepHighHz (double baseRate) { return juce::jmin (21600.0, 0.45 * baseRate); }
+
+double sweepAt (double t, double baseRate)
+{
+    const double l = sweepSeconds / std::log (sweepHighHz (baseRate) / sweepLowHz);
+    return std::sin (juce::MathConstants<double>::twoPi * sweepLowHz * l * (std::exp (t / l) - 1));
+}
+
+// Farina's method for one sample rate: a recording of the sweep, convolved with the sweep's inverse (the sweep
+// backwards, louder at the start by 6 dB per octave), gives the impulse response. Its linear part lands at the
+// inverse's length (plus the latency); the harmonics a clipping block makes land EARLIER (the 2nd 50 ms, the 3rd 80 ms),
+// so a window around the linear part keeps only it. The window's spectrum on the response grid, in dB.
+class SweepAnalysis
+{
+public:
+    SweepAnalysis (double rateIn, double baseRate, size_t longest) : rate (rateIn)
+    {
+        invLength = (int) (sweepSeconds * rate);
+
+        while ((1 << order) < (int) longest + invLength)
+            ++order;
+
+        const double l = sweepSeconds / std::log (sweepHighHz (baseRate) / sweepLowHz);
+        inverse.assign ((size_t) (2 << order), 0.0f);
+
+        for (int n = 0; n < invLength; ++n)
+            inverse[(size_t) n] = (float) (sweepAt ((invLength - 1 - n) / rate, baseRate) * std::exp (-(n / rate) / l));
+
+        juce::dsp::FFT (order).performRealOnlyForwardTransform (inverse.data());
+
+        // The sweep itself through the same steps: what every response is divided by.
+        std::vector<float> sweep ((size_t) ((sweepSeconds + sweepTail) * rate), 0.0f);
+
+        for (int n = 0; n < invLength; ++n)
+            sweep[(size_t) n] = (float) sweepAt (n / rate, baseRate);
+
+        reference = rawDb (sweep);
+    }
+
+    // dB on the grid, against the sweep itself (a recording of the sweep at peak 1 gives 0 dB everywhere).
+    std::vector<float> responseDb (const std::vector<float>& y) const
+    {
+        auto db = rawDb (y);
+
+        for (size_t i = 0; i < db.size(); ++i)
+            db[i] -= reference[i];
+
+        return db;
+    }
+
+private:
+    std::vector<float> rawDb (const std::vector<float>& y) const
+    {
+        const int size = 1 << order;
+        std::vector<float> d ((size_t) (2 * size), 0.0f);
+        std::copy (y.begin(), y.begin() + (int) juce::jmin (y.size(), (size_t) (size - invLength)), d.begin());
+        juce::dsp::FFT fft (order);
+        fft.performRealOnlyForwardTransform (d.data());
+
+        for (int b = 0; b < size; ++b)
+        {
+            const float re = d[(size_t) (2 * b)], im = d[(size_t) (2 * b + 1)];
+            const float ire = inverse[(size_t) (2 * b)], iim = inverse[(size_t) (2 * b + 1)];
+            d[(size_t) (2 * b)] = re * ire - im * iim;
+            d[(size_t) (2 * b + 1)] = re * iim + im * ire;
+        }
+
+        fft.performRealOnlyInverseTransform (d.data());
+
+        // The linear part: the biggest point within 30 ms after the inverse's length (the latency is a few samples).
+        int peak = invLength - 1;
+
+        for (int i = invLength - 1; i < juce::jmin (size, invLength - 1 + (int) (0.03 * rate)); ++i)
+            if (std::abs (d[(size_t) i]) > std::abs (d[(size_t) peak]))
+                peak = i;
+
+        // A window from 5 ms before it to 300 ms after (faded in and out), then its spectrum.
+        const int before = (int) (0.005 * rate), after = (int) (0.3 * rate), length = before + after;
+        int windowOrder = 1;
+
+        while ((1 << windowOrder) < 2 * length)
+            ++windowOrder;
+
+        const int windowSize = 1 << windowOrder;
+        std::vector<float> h ((size_t) (2 * windowSize), 0.0f);
+
+        for (int i = 0; i < length; ++i)
+        {
+            const int from = peak - before + i;
+            const double fade = i < before ? 0.5 - 0.5 * std::cos (juce::MathConstants<double>::pi * i / before)
+                              : i > length - after / 5 ? 0.5 + 0.5 * std::cos (juce::MathConstants<double>::pi * (i - (length - after / 5)) / (after / 5))
+                                                       : 1.0;
+            h[(size_t) i] = from >= 0 && from < size ? (float) (d[(size_t) from] * fade) : 0.0f;
+        }
+
+        juce::dsp::FFT (windowOrder).performFrequencyOnlyForwardTransform (h.data());
+        const double binHz = rate / windowSize;
+        std::vector<float> db ((size_t) SignalView::responsePoints);
+
+        // Each grid point: the power of the bins within 1/24 octave of it, averaged (at least the nearest bin).
+        for (int g = 0; g < SignalView::responsePoints; ++g)
+        {
+            const double f = SignalView::responseHz (g);
+            const int lo = juce::jmax (0, (int) std::ceil (f * std::pow (2.0, -1.0 / 48) / binHz));
+            const int hi = juce::jmin (windowSize / 2, juce::jmax (lo, (int) std::floor (f * std::pow (2.0, 1.0 / 48) / binHz)));
+            double power = 0.0;
+
+            for (int b = lo; b <= hi; ++b)
+                power += (double) h[(size_t) b] * h[(size_t) b];
+
+            db[(size_t) g] = (float) (10.0 * std::log10 (power / (hi - lo + 1) + 1e-30));
+        }
+
+        return db;
+    }
+
+    double rate;
+    int order = 1, invLength = 1;
+    std::vector<float> inverse, reference;
+};
+
+// "+12.3 dB at 1 kHz", and "100 Hz -3.1, 10 kHz -8.0" against it.
+juce::String describeResponse (const std::vector<float>& db, bool withShape)
+{
+    const auto at = [&db] (double hz) { return SignalView::responseAt (db, hz); };
+    const auto signedDb = [] (double v) { return (v >= 0 ? "+" : "") + juce::String (v, 1); };
+    return signedDb (at (1000)) + " dB at 1 kHz"
+           + (withShape ? "\n100 Hz " + signedDb (at (100) - at (1000)) + ", 10 kHz " + signedDb (at (10000) - at (1000)) : juce::String());
 }
 
 // A plucked string: harmonics that die away, the higher ones faster (like the level riff).
@@ -110,13 +246,16 @@ public:
         }
 
         g.setColour (theme::muted);
-        g.drawFittedText (trace.summary, names, juce::Justification::topLeft, held != nullptr ? 2 : 3, 1.0f);
+        g.drawFittedText (view.responseView ? trace.responseSummary : trace.summary, names, juce::Justification::topLeft,
+                          held != nullptr ? 2 : 3, 1.0f);
 
         auto plot = area.reduced (4, 3).toFloat();
         g.setColour (theme::background);
         g.fillRect (plot);
 
-        if (view.curveView)
+        if (view.responseView)
+            paintResponse (g, plot, held);
+        else if (view.curveView)
             paintCurve (g, plot, held);
         else if (view.frequencyView)
             paintSpectrum (g, plot, held);
@@ -353,6 +492,68 @@ private:
                 g.drawText (text, juce::Rectangle<float> (xOf (hz) + 2, plot.getBottom() - 14, 30, 12), juce::Justification::left);
     }
 
+    // The frequency response: this block alone (white; A orange) and from the amp's input to here (grey), each drawn
+    // against its own level at 1 kHz, so the shape (the tone) shows; the summary gives the real gains.
+    void paintResponse (juce::Graphics& g, juce::Rectangle<float> plot, const Trace* held)
+    {
+        g.setFont (juce::FontOptions (11.0f));
+
+        if (trace.upToHereDb.empty())
+        {
+            g.setColour (theme::muted);
+            g.drawText (view.signalBox.getSelectedId() != (int) Signal::sweep + 1 ? "(the response view plays the sweep: choose it above)"
+                        : trace.isUnit ? "(a headroom or gain: see the time view)" : "(no input of its own)",
+                        plot, juce::Justification::centred);
+            return;
+        }
+
+        const float topDb = 18.0f, bottomDb = -30.0f;
+        const auto xOf = [&] (double hz) { return plot.getX() + plot.getWidth() * (float) (std::log (hz / 20.0) / std::log (1000.0)); };
+        const auto yOf = [&] (float db) { return plot.getY() + plot.getHeight() * juce::jlimit (0.0f, 1.0f, (topDb - db) / (topDb - bottomDb)); };
+
+        for (float db = topDb; db >= bottomDb; db -= 6.0f)
+        {
+            g.setColour (db == 0.0f ? theme::muted.withAlpha (0.6f) : theme::chip);
+            g.drawHorizontalLine ((int) yOf (db), plot.getX(), plot.getRight());
+        }
+
+        g.setColour (theme::chip);
+
+        for (double hz : { 100.0, 1000.0, 10000.0 })
+            g.drawVerticalLine ((int) xOf (hz), plot.getY(), plot.getBottom());
+
+        const auto draw = [&] (const std::vector<float>& db, juce::Colour colour, float thickness)
+        {
+            if (db.empty())
+                return;
+
+            const float at1k = (float) SignalView::responseAt (db, 1000.0);
+            juce::Path path;
+
+            for (int i = 0; i < SignalView::responsePoints; ++i)
+            {
+                const float x = xOf (SignalView::responseHz (i)), y = yOf (db[(size_t) i] - at1k);
+                i == 0 ? path.startNewSubPath (x, y) : path.lineTo (x, y);
+            }
+
+            g.setColour (colour);
+            g.strokePath (path, juce::PathStrokeType (thickness));
+        };
+
+        const bool alone = ! trace.responseDb.empty();
+        draw (trace.upToHereDb, alone ? theme::muted : juce::Colours::white, 1.0f);
+
+        if (held != nullptr)
+            draw (alone ? held->responseDb : held->upToHereDb, heldColour, 1.2f);
+
+        draw (trace.responseDb, juce::Colours::white, 1.4f);
+        drawScale (g, plot, alone ? "white: this block, grey: input to here; against 1 kHz, lines 6 dB" : "against 1 kHz, lines 6 dB");
+        g.setColour (theme::muted);
+
+        for (auto [hz, text] : { std::pair { 100.0, "100" }, std::pair { 1000.0, "1k" }, std::pair { 10000.0, "10k" } })
+            g.drawText (text, juce::Rectangle<float> (xOf (hz) + 2, plot.getBottom() - 14, 30, 12), juce::Justification::left);
+    }
+
     SignalView& view;
     const Trace& trace;
 };
@@ -376,7 +577,7 @@ public:
 SignalView::SignalView (CustomAmpProcessor& p) : processor (p)
 {
     signalBox.addItemList ({ "Sine wave", "Plucked note", "Power chord (root, fifth, octave)", "Loud, then soft (sag, bias shift)",
-                             "Your playing (the last 0.6 s)" }, 1);
+                             "Your playing (the last 0.6 s)", "Sweep (for the response view)" }, 1);
     signalBox.setSelectedId (1, juce::dontSendNotification);
     signalBox.setTooltip ("The test signal. Only this view hears it: its own copy of the amp plays it, not the sound you hear.");
     signalBox.onChange = [this] { signalChanged(); };
@@ -390,7 +591,7 @@ SignalView::SignalView (CustomAmpProcessor& p) : processor (p)
     spanBox.onChange = [this] { requestRun(); };
     addAndMakeVisible (spanBox);
 
-    for (auto* b : { &timeButton, &frequencyButton, &curveButton })
+    for (auto* b : { &timeButton, &frequencyButton, &curveButton, &responseButton })
     {
         b->setClickingTogglesState (true);
         b->setRadioGroupId (1);
@@ -405,6 +606,11 @@ SignalView::SignalView (CustomAmpProcessor& p) : processor (p)
     curveButton.setTooltip ("Curves: each block's output against its input over the time span. A clipping stage draws its "
                             "clipping curve, a filter an ellipse (it shifts the timing), and bias shift or sag make the line "
                             "wander from one cycle to the next.");
+    responseButton.setTooltip ("Frequency response: how each block changes the bass, mids and treble (white), and the whole "
+                               "amp from its input to that block (grey), against 1 kHz. It plays a sweep (all frequencies, "
+                               "low to high) at the Peak level: a clipping block shows how it shapes the tone AT that level. "
+                               "The harmonics it adds are left out (they are what the Frequency view shows).");
+    responseButton.onClick = [this] { setResponseView (true); };
     timeButton.onClick = [this] { setFrequencyView (false); };
     frequencyButton.onClick = [this] { setFrequencyView (true); };
     curveButton.onClick = [this] { setCurveView (true); };
@@ -489,7 +695,7 @@ void SignalView::setSignal (Signal s, double freq, double peakV)
 void SignalView::setFrequencyView (bool frequency)
 {
     frequencyView = frequency;
-    curveView = false;
+    curveView = responseView = false;
     (frequency ? frequencyButton : timeButton).setToggleState (true, juce::dontSendNotification);
     spanBox.setEnabled (! frequency);
 
@@ -542,12 +748,43 @@ const SignalView::Trace* SignalView::heldFor (const Trace& t) const
 void SignalView::setCurveView (bool curve)
 {
     curveView = curve;
-    frequencyView = false;
+    frequencyView = responseView = false;
     (curve ? curveButton : timeButton).setToggleState (true, juce::dontSendNotification);
     spanBox.setEnabled (true);  // the curve is drawn over the time span
 
     for (auto& strip : strips->strips)
         strip->repaint();
+}
+
+void SignalView::setResponseView (bool response)
+{
+    responseView = response;
+    frequencyView = curveView = false;
+    (response ? responseButton : timeButton).setToggleState (true, juce::dontSendNotification);
+    spanBox.setEnabled (! response);
+
+    if (response && signalBox.getSelectedId() != (int) Signal::sweep + 1)
+    {
+        signalBox.setSelectedId ((int) Signal::sweep + 1, juce::dontSendNotification);
+        signalChanged();
+    }
+
+    for (auto& strip : strips->strips)
+        strip->repaint();
+}
+
+double SignalView::responseHz (int i)
+{
+    return 20.0 * std::pow (1000.0, (double) i / (responsePoints - 1));
+}
+
+double SignalView::responseAt (const std::vector<float>& db, double hz)
+{
+    if (db.empty())
+        return 0.0;
+
+    const int i = juce::roundToInt (std::log (hz / 20.0) / std::log (1000.0) * (responsePoints - 1));
+    return db[(size_t) juce::jlimit (0, responsePoints - 1, i)];
 }
 
 void SignalView::setTimeSpanMs (int ms)
@@ -561,7 +798,7 @@ void SignalView::signalChanged()
     const auto s = (Signal) (signalBox.getSelectedId() - 1);
     const int span = s == Signal::sine ? 20 : s == Signal::pluck || s == Signal::chord ? 50 : 500;
     spanBox.setSelectedId (span, juce::dontSendNotification);
-    freqSlider.setEnabled (s != Signal::playing);
+    freqSlider.setEnabled (s != Signal::playing && s != Signal::sweep);
     levelSlider.setEnabled (s != Signal::playing);
     requestRun();
 }
@@ -655,7 +892,8 @@ SignalView::Result SignalView::compute (const Request& r)
         options.preset = parsed;
         amp::Engine engine (options);
         const double rate = options.sampleRate;
-        const double recordSeconds = juce::jmax (r.spanSeconds, analysisSeconds);
+        const bool sweep = r.signal == Signal::sweep;
+        const double recordSeconds = sweep ? sweepSeconds + sweepTail : juce::jmax (r.spanSeconds, analysisSeconds);
         const int recordCount = (int) std::ceil (recordSeconds * rate);
 
         // The test signal: a run-up (so a sine has settled, or silence so a note starts from rest), then the part recorded.
@@ -669,6 +907,7 @@ SignalView::Result SignalView::compute (const Request& r)
         else
         {
             const int preCount = (int) ((r.signal == Signal::sine ? 0.5 : 0.1) * rate);
+            const int sweepCount = (int) (sweepSeconds * rate);
             x.assign ((size_t) (preCount + recordCount), 0.0);
 
             for (size_t i = 0; i < x.size(); ++i)
@@ -681,6 +920,7 @@ SignalView::Result SignalView::compute (const Request& r)
                     case Signal::pluck:    x[i] = tn >= 0 ? pluck (r.freq, tn) : 0.0; break;
                     case Signal::chord:    x[i] = tn >= 0 ? pluck (r.freq, tn) + pluck (r.freq * 1.5, tn) + pluck (r.freq * 2, tn) : 0.0; break;
                     case Signal::loudSoft: x[i] = tn >= 0 ? std::sin (twoPi * r.freq * tn) * (tn < 0.2 ? 1.0 : 0.25) : 0.0; break;
+                    case Signal::sweep:    x[i] = tn >= 0 && tn * rate < sweepCount ? sweepAt (tn, rate) : 0.0; break;
                     case Signal::playing:  break;
                 }
             }
@@ -764,6 +1004,44 @@ SignalView::Result SignalView::compute (const Request& r)
 
             if (auto* power = dynamic_cast<amp::Power*> (b))
                 power->supplyProbe = nullptr;
+        }
+
+        // The response view: each strip's response from the amp's input, and the block's own (output against input).
+        if (sweep)
+        {
+            std::map<double, std::unique_ptr<SweepAnalysis>> analyses;  // one per sample rate (the core's and the session's)
+            const double gainDb = 20.0 * std::log10 (r.peakV);
+
+            for (auto& t : traces)
+            {
+                if (t.isUnit || (t.inputs.empty() && &t != &traces[0]))
+                    continue;
+
+                auto& analysis = analyses[t.rate];
+
+                if (analysis == nullptr)
+                    analysis = std::make_unique<SweepAnalysis> (t.rate, rate, t.samples.size() + t.samples.size() / 4);
+
+                t.upToHereDb = analysis->responseDb (t.samples);
+
+                for (auto& v : t.upToHereDb)
+                    v -= (float) gainDb;
+
+                if (! t.inputs.empty())
+                {
+                    t.responseDb = analysis->responseDb (t.inputs);
+
+                    for (size_t i = 0; i < t.responseDb.size(); ++i)
+                        t.responseDb[i] = t.upToHereDb[i] - (t.responseDb[i] - (float) gainDb);
+
+                    t.responseSummary = "block " + describeResponse (t.responseDb, true) + "\nto here " + describeResponse (t.upToHereDb, false);
+                }
+                else
+                {
+                    t.responseSummary = "the sweep: " + juce::String (juce::roundToInt (sweepLowHz)) + " Hz to "
+                                        + juce::String (sweepHighHz (rate) / 1000, 1) + " kHz in " + juce::String (sweepSeconds, 1) + " s";
+                }
+            }
         }
 
         // What each strip says about itself: the peak, and for a sine the harmonics (from the spectrum).
@@ -934,6 +1212,7 @@ void SignalView::resized()
     timeButton.setBounds (row.removeFromLeft (60));
     frequencyButton.setBounds (row.removeFromLeft (84));
     curveButton.setBounds (row.removeFromLeft (60));
+    responseButton.setBounds (row.removeFromLeft (80));
     row.removeFromLeft (6);
     keepButton.setBounds (row.removeFromRight (juce::jmin (90, row.getWidth())));
     row.removeFromLeft (6);

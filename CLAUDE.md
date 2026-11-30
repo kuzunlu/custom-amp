@@ -151,9 +151,11 @@ commit. (Checked: a 0.1 dB change of brit_800's master shows as -43 dB, so it fa
   in Circuit.cpp: the same steps as `digitalFilter`, a copy, could be shared) sits between `PushPull::difference` and
   `PushPull::limit` (shape split in two, bit-identical), so the supply still limits the voltage (a high impedance clips
   sooner). In a loop it uses peek/commit and its b0 joins `maxSlope` (about 6.5 at 192 kHz; the presets' 8 kHz post
-  low-passes keep the product small). rp: DATASHEET values remembered, not checked against the sheets here (EL34 15k,
-  6L6GC 22.5k, EL84 38k, 6V6GT 52k, KT88 12k, 6550 15k); Koren's model itself gives about 320k for an EL34 at 450 V (its
-  atan knee is flat there). Not modelled: class AB (one tube alone sees half the load and only its own rp), the speaker's
+  low-passes keep the product small). rp: from the datasheets at 250 V class A, the points the models were fitted to
+  (looked up 2026-11-30: EL34 15k JJ/EHX, 6L6GC 22.5k Ei-RC/Bugera, EL84 38k Philips, 6V6GT 50k RCA, 6550 12k Tung-Sol;
+  KT88 12k from Wikipedia's table only; first remembered 6V6GT 52k and 6550 15k: wrong). The sheets give more at higher
+  plate voltages (6L6GC 33k at 350 V, 6550 27k at 450 V), and the presets run at 400-500 V, so the real effect is
+  likely a little stronger. Koren's model itself gives about 320k for an EL34 at 450 V (its atan knee is flat there). Not modelled: class AB (one tube alone sees half the load and only its own rp), the speaker's
   semi-inductance (a real one rises slower than Le above about 5 kHz), the transformer's leakage. Checked (EngineTest, 192
   kHz, EL34 pair, 100 Hz / peak 5 / Q 3 / rise 1500): small signal 2.60 11.01 -1.29 -0.79 8.69 dB at 50 100 400 1000
   5000 Hz (theory 2.60 11.01 -1.29 -0.79 8.67); with feedback (amount 1) 100 Hz against 1 kHz +11.8 -> +3.7 dB, 5 kHz
@@ -365,7 +367,10 @@ commit. (Checked: a 0.1 dB change of brit_800's master shows as -43 dB, so it fa
   10.5 kHz resonance 32 Hz wide, rings 69 ms), `lip_radiation_hz` (0 = off; what the lips send back goes through a
   1-pole low-pass, the rest leaves: a stand-in for Flanagan's radiation load; 3000: 554 Hz wide, 4 ms, 8.3 dB quieter, and
   ah's formants move up to 8.8%: the vowels were fitted without it), `tune` (a note or Hz instead of length_cm: L =
-  c / 2f; whole 0.36 cm sections, so B5 measures 976 Hz apart, 21 cents flat; finer would need a fractional delay).
+  c / 2f; until 2026-11-30 whole 0.36 cm sections, B5 21 cents flat; now whole sections plus the rest of the round trip at
+  the glottis, whole samples and a 1st-order Thiran all-pass for the fraction (0.5-1.5 samples), only when tune is set: a
+  plain tube 1.0 cent off over ten resonances from 5 kHz; the vowel ah 7.6 cents flat, its shape bends the high
+  resonances (physics: a tube whose width changes is not a plain pipe; it moves with the vowel). No preset uses tune).
   The talking guitar and talk box panels got a Glass knob (lip_reflection 0.8-0.99). **mouthChecks were not in
   `EngineTest check` until 2026-11-27** (only `EngineTest mouth`/`bow` ran them), so releases skipped them; now they run.
   **Overtone singer** (`shapes: "overtone"`, 2026-11-27): five more shapes, each ONE narrow resonance far above the rest
@@ -380,12 +385,19 @@ commit. (Checked: a 0.1 dB change of brit_800's master shows as -43 dB, so it fa
   guitar's crunch amp, no cab; Whistle = vowel).
   **Follow glides (10 ms)** (2026-11-27): after a reset "the loudest lately" is the first note itself, so follow pointed
   to the far end at once and the shape jumped there: a burst at the start (talking guitar demo 13.6 dB above the riff's
-  99.9% level; `mouthStartCheck`: 17.6 dB over the loudest later moment, now 0.9). `glide_ms` (default 10; 0 = the old jump, and the check shows the 17.6 dB burst back). Talking guitar and talk box references
-  recorded again. Still open: moving FAST adds energy in this tube (pressure-wave joints are only right for a shape
-  standing still): a 220 Hz sine, follow from a reset, against every fixed shape 0-4 in 0.1 steps: overtone follow 4
-  +28.7 dB (10 ms glide), +19.4 (50 ms); vowels follow 2 +9.4 / +3.5. Power-normalized joints (Gray and Markel) took off
-  only 7-9 dB and were not kept; the per-shape levels (17.7-67.8 overtone, 13.1-85.5 vowels) do not explain it either.
-  The overtone preset uses follow 0.
+  99.9% level; `mouthStartCheck`: 17.6 dB over the loudest later moment, then 0.9). `glide_ms` (default 10; 0 = jump). Talking guitar and talk box references
+  recorded again.
+  **A moving mouth burst: SOLVED 2026-11-30.** A 220 Hz sine, follow from a reset, against every fixed shape 0-4 in 0.1
+  steps (`mouthMovingCheck`): overtone follow 4 was +28.7 dB, vowels follow 2 +9.4. Found by switching each suspect off
+  (temporary switches, measured in the scratchpad; overtone / vowels): power-normalized joints +21.3 / +7.2, without the
+  per-shape level +28.7 / +5.5, without the radiation's differentiation +9.3 / -1.6, with the reflections moving a step
+  per sample instead of jumping once per ms -1.8 / +2.5. The cause: each 1 ms jump of the shape was a click, and the
+  lips' radiation (6 dB per octave) made the clicks loud. Now, while follow moves it, each reshape's reflections and
+  level are reached a step per sample (`reflectStep`, `gainStep`); a shape standing still is untouched (the chime and
+  every reference without follow: -300 dB). Checked: -1.8 / +2.2 dB; the talking guitar's first note -3.0 dB under its
+  later peaks (0.9 above before); glide_ms 0 9.6 dB (17.6 before). Talking guitar and talk box references recorded again
+  (the riff's balance in five bands moved by the same 6.5 dB in all, i.e. only the demo files' levels differed).
+  Pressure joints kept (normalized ones added little once the steps were smooth: -1.8 / +0.7).
   **`EngineTest render` now runs with denormals off (`ScopedNoDenormals`, as the plugin's processBlock)**: without it
   the talking guitar measured 10-15% (tiny dying numbers in the tube; it changed with the vowel). Older CPU numbers in
   this file came from render without it, so some may be a little high.
@@ -671,6 +683,18 @@ C++ checks:
   sag, gate, supply and room strips. Checked (PluginTest): a hard clip x4 without coupling = clip (4 x input) to 6e-8
   over 65664 pairs; pi inside brit_800's loop has its 65664 inputs. What it shows on brit_800 at 0.5 V: v1a an ellipse
   (its filters' phase), v1b a one-sided clipping curve, v2a two paths (bias shift memory), master a straight line.
+  **Response view** (2026-11-30, the user picked it from a list of ideas): "Response" plays a sweep (exponential,
+  10 Hz to 21.6 kHz (0.45 x the rate) in 0.5 s, then 0.35 s of silence; the signal "Sweep") at the Peak level, and every
+  strip shows its frequency response by Farina's method (`SweepAnalysis`, one per sample rate: the recording convolved
+  with the sweep's inverse, the linear impulse response found within 30 ms after the inverse's length, a window from 5
+  ms before to 300 ms after it, its spectrum averaged over 1/24 octave on 400 log points 20 Hz-20 kHz, divided by the
+  sweep's own). The harmonics a clipping block makes land earlier (the 2nd 50 ms) and are left out, so a clipping block
+  shows its best straight-line version AT that level (they are what the Frequency view shows). White: the block alone
+  (its output's response from the amp's input minus its input's: works inside loops too); grey: input to here; both
+  against their own 1 kHz, the summary gives the real gains. Checked (PluginTest): a +6 dB peak eq 6.00 at 1 kHz and 0.03
+  at 50 Hz, a lowpass1 -3.01 at its corner, the two in a row 5.03 at 1 kHz (6 - 0.97), a hard clip x4 at 0.5 V 7.73 dB
+  (12.04 unclipped) and flat within 0.02 dB 40 Hz-15 kHz (a clipper without memory: if the harmonics leaked, it would not
+  be). Runs on the view's own thread: two FFTs of 2^19 per strip at 8x (not timed).
   **A/B** ("Keep as A", `keepAsA`): copies the strips; each strip draws its A (orange) behind the new signal (white) on
   one scale, in all three views, with A's first summary line under its own. A strip's A = the kept strip with the
   same name without its number ("gain  g1") and indent, the same how-many-th of that name (`heldFor`). Checked

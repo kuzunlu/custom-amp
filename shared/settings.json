@@ -945,7 +945,7 @@
         "glide_ms": {
           "label": "Follow glide", "type": "number", "unit": "ms", "min": 0, "max": 100, "default": 10,
           "short": "How smoothly the mouth moves to the shape your playing asks for. 0 = it jumps there at once.",
-          "tooltip": "A real mouth can not change shape at once. With Follow on, the shape moves towards where your playing points and gets 63% of the way in this time. 0 = the old jump: the first note after a load then starts with a loud burst (about 18 dB on the talking guitar). Longer glides also make a fast-moving mouth add less sound of its own."
+          "tooltip": "A real mouth can not change shape at once. With Follow on, the shape moves towards where your playing points and gets 63% of the way in this time. 0 = it jumps (spread over 1 ms): the first note after a load then starts with a burst (about 10 dB on the talking guitar)."
         },
         "length_cm": {
           "label": "Tract length", "type": "number", "unit": "cm", "min": 8, "max": 30, "default": 17.15,
@@ -955,7 +955,7 @@
         "tune": {
           "label": "Chime note", "type": "text", "default": null,
           "short": "Instead of Tract length: the note of the chime (a name like B5, or Hz), from D5 (572 Hz) to C7 (2144 Hz).",
-          "tooltip": "Above about 3 kHz the tract rings like a plain pipe: a ladder of narrow resonances, all the same distance apart, up to 20 kHz. That is the glassy chime. Their distance is the note you hear in it, and it is set by the length (343 m/s / 2 / length). This sets the length from a note, so the chime fits your song's key. All the formants move with it (a shorter tract = a higher voice). Use this or Tract length, not both. The tract is made of whole sections (0.36 cm), so the note can be up to about 1.5% (25 cents) off: measured, B5 comes out 21 cents flat."
+          "tooltip": "Above about 3 kHz the tract rings like a plain pipe: a ladder of narrow resonances, all the same distance apart, up to 20 kHz. That is the glassy chime. Their distance is the note you hear in it, and it is set by the length (343 m/s / 2 / length). This sets the length from a note, so the chime fits your song's key. All the formants move with it (a shorter tract = a higher voice). Use this or Tract length, not both. The length is exact (whole sections plus a fraction of a sample at the throat end): a plain tube tuned to B5 measures 1 cent off. The vowel shape bends the chime a little (a tube whose width changes is not a plain pipe): ah at B5 is 7.6 cents flat, and it moves a few cents as the vowel moves."
         },
         "lip_reflection": {
           "label": "Lip reflection (glass)", "type": "number", "min": 0.5, "max": 0.995, "default": 0.9,

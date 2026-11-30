@@ -22,10 +22,11 @@ public:
     void setSelection (const Selection& s);
     std::function<void (const Selection&)> onSelect;
 
-    enum class Signal { sine, pluck, chord, loudSoft, playing };
+    enum class Signal { sine, pluck, chord, loudSoft, playing, sweep };
     void setSignal (Signal s, double freq, double peakV);  // also used by the test program
     void setFrequencyView (bool frequency);
     void setCurveView (bool curve);  // each block's output against its input
+    void setResponseView (bool response);  // each block's frequency response (plays the sweep)
     void setTimeSpanMs (int ms);
 
     // One recorded signal: the input, or the output of one block.
@@ -42,7 +43,16 @@ public:
         float peak = 0.0f;
         std::vector<float> spectrumDb;  // dB of a sine's peak volts, per FFT bin
         double binHz = 1.0;
+        // The response view (the sweep): dB on the response grid, from this block's input to its output ("alone"),
+        // and from the amp's input to here. Real gains (a 12AX7 stage: about +35 dB); empty where there is none.
+        std::vector<float> responseDb, upToHereDb;
+        juce::String responseSummary;
     };
+
+    // The response grid: responsePoints frequencies from 20 Hz to 20 kHz, evenly spaced on a log scale.
+    static constexpr int responsePoints = 400;
+    static double responseHz (int i);
+    static double responseAt (const std::vector<float>& db, double hz);  // between grid points: the nearer one
 
     const std::vector<Trace>& getTraces() const { return traces; }
 
@@ -105,13 +115,14 @@ private:
     Selection selection;
 
     juce::ComboBox signalBox, spanBox;
-    juce::TextButton timeButton { "Time" }, frequencyButton { "Frequency" }, curveButton { "Curve" }, keepButton { "Keep as A" };
+    juce::TextButton timeButton { "Time" }, frequencyButton { "Frequency" }, curveButton { "Curve" }, responseButton { "Response" },
+                     keepButton { "Keep as A" };
     juce::Slider freqSlider, levelSlider;
     juce::Label freqLabel, levelLabel, infoLabel;
     juce::Viewport viewport;
     std::unique_ptr<Strips> strips;
 
-    bool frequencyView = false, curveView = false, dirty = false;
+    bool frequencyView = false, curveView = false, responseView = false, dirty = false;
     int generation = 0, shownGeneration = 0;
     std::vector<Trace> traces, held;
     juce::String problem;

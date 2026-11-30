@@ -1642,11 +1642,12 @@ void mouthChecks()
                        + "Hz, at least " + juce::String (lowest, 1) + " dB above everything else from 150 Hz to 5 kHz");
     }
 
-    // tune: the spacing of the high resonances is the note (B5 = 987.77 Hz), within the sections' 1%.
+    // tune: the spacing of the high resonances is the note (B5 = 987.77 Hz): ten of them from about 5 kHz, so the 1 Hz
+    // steps of the peak search are a tenth of a step in the spacing.
     {
-        const auto a = mouthPeak (R"(, "tune": "B5")", 9500, 10500);
-        const auto b = mouthPeak (R"(, "tune": "B5")", a[0] + 600, a[0] + 1400);
-        const auto c = mouthPeak (R"(, "tune": "987.77")", 9500, 10500);
+        const auto a = mouthPeak (R"(, "tune": "B5")", 4500, 5500);
+        const auto b = mouthPeak (R"(, "tune": "B5")", a[0] + 10 * 987.77 - 400, a[0] + 10 * 987.77 + 400);
+        const auto c = mouthPeak (R"(, "tune": "987.77")", 4500, 5500);
         int refused = 0;
 
         for (auto* bad : { R"({ "type": "mouth", "tune": "B5", "length_cm": 17 })", R"({ "type": "mouth", "tune": "C4" })", R"({ "type": "mouth", "tune": "X" })" })
@@ -1660,10 +1661,49 @@ void mouthChecks()
             catch (const amp::PresetError&) { ++refused; }
         }
 
-        const double spacing = b[0] - a[0];
-        check (std::abs (spacing / 987.77 - 1) < 0.015 && c[0] == a[0] && refused == 3,
-               "tune B5: the high resonances " + juce::String (spacing, 0) + " Hz apart (987.77, " + juce::String (juce::roundToInt (1200 * std::log2 (spacing / 987.77)))
-                   + " cents); \"987.77\" the same; tune with length_cm, C4 (too low) and X refused");
+        const double spacing = (b[0] - a[0]) / 10;
+
+        // The same with a plain tube (no vowel shape): the length itself. The vowel bends the high resonances a little
+        // (a tube whose width changes along it is not a plain pipe), so "ah" lands a few cents off.
+        double plainSpacing = 0.0;
+        {
+            amp::BuildContext ctx;
+            ctx.rate = ctx.checkRate = 96000.0;
+            const amp::Mouth::Shape plain {};
+            amp::Mouth m (amp::Cfg (juce::JSON::parse (R"({ "type": "mouth", "tune": "B5" })"), "mouth"), ctx, &plain);
+            std::vector<double> h ((size_t) (0.5 * 96000), 0.0);
+            h[0] = 1.0;
+            m.process (h.data(), (int) h.size());
+            const auto peak = [&h] (double lo, double hi)
+            {
+                double best = lo, top = 0;
+
+                for (double f = lo; f <= hi; f += 0.5)
+                {
+                    std::complex<double> sum, w (1.0, 0.0);
+                    const auto turn = std::polar (1.0, -2 * pi * f / 96000.0);
+
+                    for (size_t i = 0; i < h.size(); ++i, w *= turn)
+                        sum += h[i] * w;
+
+                    if (std::abs (sum) > top)
+                    {
+                        top = std::abs (sum);
+                        best = f;
+                    }
+                }
+
+                return best;
+            };
+            const double p1 = peak (4500, 5500), p2 = peak (p1 + 10 * 987.77 - 400, p1 + 10 * 987.77 + 400);
+            plainSpacing = (p2 - p1) / 10;
+        }
+
+        const auto cents = [] (double hz) { return 1200 * std::log2 (hz / 987.77); };
+        check (std::abs (cents (plainSpacing)) < 2 && std::abs (cents (spacing)) < 15 && c[0] == a[0] && refused == 3,
+               "tune B5: a plain tube's high resonances " + juce::String (plainSpacing, 1) + " Hz apart (987.77: " + juce::String (cents (plainSpacing), 1)
+                   + " cents), the vowel ah's " + juce::String (spacing, 1) + " (" + juce::String (cents (spacing), 1)
+                   + " cents: its shape bends them); \"987.77\" the same; tune with length_cm, C4 (too low) and X refused");
     }
 }
 
@@ -1706,6 +1746,48 @@ void mouthStartCheck (const juce::File& root)
     check (glides < 1.5, "the talking guitar's first note after a reset: its first 30 ms peak " + juce::String (20 * std::log10 (glides), 1)
                              + " dB against the loudest moment after it (a jumping mouth gave a burst above everything)");
     check (jumps > 3, "with glide_ms 0 (the old jump) the burst is back: " + juce::String (20 * std::log10 (jumps), 1) + " dB");
+}
+
+// A moving mouth must not burst: a 220 Hz sine (0.5) with follow from a reset (the shape glides from vowel 0 to the far
+// end in about 30 ms) against EVERY fixed shape 0-4 in 0.1 steps. Jumping to each new shape once per ms made a click each
+// time, and the lips' radiation (6 dB per octave) made them loud: overtone shapes +28.7 dB, vowels +9.4.
+void mouthMovingCheck()
+{
+    const double rate = 96000.0;
+    amp::BuildContext ctx;
+    ctx.rate = ctx.checkRate = rate;
+    const auto x = sine (220, 0.5, 0.5, rate);
+    const auto peak = [&] (const juce::String& json)
+    {
+        amp::Mouth m (amp::Cfg (juce::JSON::parse (json), "mouth"), ctx);
+        auto y = x;
+        m.process (y.data(), (int) y.size());
+        double top = 0;
+
+        for (auto v : y)
+            top = std::max (top, std::abs (v));
+
+        return top;
+    };
+    juce::String got;
+    bool ok = true;
+
+    for (auto [base, follow, most] : { std::tuple { R"("shapes": "overtone", "lip_reflection": 0.97, "lip_radiation_hz": 2500)", 4, 1.0 },
+                                       std::tuple { R"("shapes": "vowels")", 2, 4.0 } })
+    {
+        double fixed = 0;
+
+        for (int v = 0; v <= 40; ++v)
+            fixed = std::max (fixed, peak ("{ \"type\": \"mouth\", " + juce::String (base) + ", \"vowel\": " + juce::String (v / 10.0) + " }"));
+
+        const double burst = 20 * std::log10 (peak ("{ \"type\": \"mouth\", " + juce::String (base) + ", \"vowel\": 0, \"follow\": "
+                                                    + juce::String (follow) + " }") / fixed);
+        ok = ok && burst < most;
+        got << juce::String (base).upToFirstOccurrenceOf (",", false, false).fromFirstOccurrenceOf (": ", false, false).unquoted()
+            << " follow " << follow << ": " << juce::String (burst, 1) << " dB  ";
+    }
+
+    check (ok, "a moving mouth against every shape standing still (a 220 Hz sine, follow from a reset): " + got.trim());
 }
 
 void powerChecks()
@@ -2285,6 +2367,7 @@ int main (int argc, char* argv[])
             bowChecks();
             mouthChecks();
             mouthStartCheck (root);
+            mouthMovingCheck();
             bodyChecks();
             roomChecks (root);
             settingsChecks (root);
