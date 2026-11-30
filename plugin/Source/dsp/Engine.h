@@ -59,7 +59,9 @@ public:
 
     explicit Engine (const Options& options);  // throws PresetError
 
-    void process (double* x, int n) noexcept;  // mono, n <= maxBlock; with a room block, the acoustic feedback loop too
+    // mono, n <= maxBlock; with a room block, the acoustic feedback loop too. sidechain: another amp's sound, for a room
+    // that listens to it (nullptr = silence).
+    void process (double* x, int n, const double* sidechain = nullptr) noexcept;
     void reset() noexcept;
 
     int latencySamples() const { return juce::roundToInt (oversampling.getLatencyInSamples()); }

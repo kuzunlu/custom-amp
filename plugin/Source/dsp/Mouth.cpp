@@ -31,12 +31,12 @@ const std::array<Mouth::Shape, 5> overtones { {
 }
 
 Mouth::Mouth (const Cfg& cfg, const BuildContext& ctx, const Shape* shape)
-    : Block (cfg, { "vowel", "follow", "follow_ms", "length_cm", "mix", "lip_reflection", "lip_radiation_hz", "tune", "shapes" })
+    : Block (cfg, { "vowel", "follow", "follow_ms", "glide_ms", "length_cm", "mix", "lip_reflection", "lip_radiation_hz", "tune", "shapes" })
 {
     rate = ctx.rate;
     vowel = cfg.number ("vowel", 2.0);
     follow = cfg.number ("follow", 0.0);
-    const double followMs = cfg.number ("follow_ms", 80.0);
+    const double followMs = cfg.number ("follow_ms", 80.0), glideMs = cfg.number ("glide_ms", 10.0);
     double cm = cfg.number ("length_cm", 17.15);
     mix = cfg.number ("mix", 1.0);
     const double lipReflection = cfg.number ("lip_reflection", 0.9), radiationHz = cfg.number ("lip_radiation_hz", 0.0);
@@ -85,6 +85,9 @@ Mouth::Mouth (const Cfg& cfg, const BuildContext& ctx, const Shape* shape)
     if (followMs <= 0 || cm < 8 || cm > 30 || mix < 0 || mix > 1)
         throw PresetError ("mouth: follow_ms must be above 0, length_cm from 8 to 30 and mix from 0 to 1");
 
+    if (glideMs < 0)
+        throw PresetError ("mouth: glide_ms must be 0 (jump) or more");
+
     // Each section as long as sound travels in `delay` samples: about 0.36 cm at any rate (one sample at 96 kHz).
     delay = std::max (1, juce::roundToInt (rate / 96000.0));
     sections = std::max (4, juce::roundToInt (cm / 100 * rate / (soundSpeed * delay)));
@@ -100,7 +103,7 @@ Mouth::Mouth (const Cfg& cfg, const BuildContext& ctx, const Shape* shape)
     fall = std::exp (-1 / (followMs / 1000 * rate));
     forget = std::exp (-1 / (3.0 * rate));  // "the loudest lately": falls back over about 3 s
     shapeEvery = std::max (1, juce::roundToInt (rate / 1000));
-    glide = 1 - std::exp (-shapeEvery / (0.01 * rate));
+    glide = glideMs > 0 ? 1 - std::exp (-shapeEvery / (glideMs / 1000 * rate)) : 1.0;
     setShape (vowel);
 
     // Level: each vowel set so a guitar-like tone (a 110 Hz sawtooth, its harmonics falling 6 dB per octave) comes out
@@ -206,7 +209,7 @@ void Mouth::process (double* x, int n) noexcept
             if (--untilShape <= 0)
             {
                 untilShape = shapeEvery;
-                // A mouth can not change shape at once: it glides there (10 ms). Jumping, the first note after a reset
+                // A mouth can not change shape at once: it glides there (glide_ms, 10 ms). Jumping, the first note after a reset
                 // (when "the loudest lately" is that note itself) swung the whole range in one step, and the tube gave a
                 // burst 14 dB (talking guitar) to 25 dB (overtone singer) above the rest of the playing.
                 const double target = juce::jlimit (0.0, 4.0, vowel + follow * (loudest > 0 ? level / loudest : 0.0));

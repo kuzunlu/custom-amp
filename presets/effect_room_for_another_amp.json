@@ -1,0 +1,14 @@
+{
+  "name": "Effect: room feedback through another amp",
+  "notes": "Acoustic feedback through ANY amp: another plugin, or a real amp recorded back into the computer. Put this plugin first, then the other amp, and route that amp's output to this plugin's sidechain input; your guitar stays on the normal input. The room hears the other amp at the sidechain and pushes the string with it; the string's motion is added to your guitar, which goes into the other amp. With nothing at the sidechain the guitar passes through unchanged (auto_level off). The DAW's loop adds its own delay (often one audio block, a few ms) on top of Distance, so the feedback lands on other harmonics than with the same distance inside one plugin. The pitch tracker and the mute rules are not physics (they stand in for the guitarist), as in every room.",
+  "auto_level": false,
+  "panel": [
+    { "label": "Volume", "block": "room", "setting": "volume_db", "range": [-60, 0] },
+    { "label": "Distance", "block": "room", "setting": "distance_m", "range": [0.1, 3] },
+    { "label": "Sustain", "block": "room", "setting": "sustain_s", "range": [0.5, 10] },
+    { "label": "Feedback time", "block": "room", "setting": "feedback_s", "range": [0.5, 60] }
+  ],
+  "chain": [
+    { "type": "room", "id": "room", "listen": "sidechain" }
+  ]
+}

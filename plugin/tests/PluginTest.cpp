@@ -358,6 +358,89 @@ int main (int argc, char* argv[])
         empty.deleteFile();
     }
 
+    std::cout << "The sidechain input: a room that listens to another amp\n";
+    {
+        // A plugin with its sidechain on (4 inputs: guitar 0-1, sidechain 2-3). "Another amp" here: the plugin's output,
+        // through tanh (an amp's limit), back to the sidechain one block later, as a DAW's loop does.
+        auto s = std::make_unique<CustomAmpProcessor>();
+        auto layout = s->getBusesLayout();
+        layout.inputBuses.getReference (1) = juce::AudioChannelSet::stereo();
+        const bool accepted = s->setBusesLayout (layout);
+        s->prepareToPlay (rate, block);
+        const auto run = [&] (CustomAmpProcessor& q, bool loop, float sideNoise, std::vector<float>& out)
+        {
+            juce::AudioBuffer<float> buffer (q.getTotalNumInputChannels() > 2 ? 4 : 2, block);
+            juce::MidiBuffer midi;
+            std::vector<float> back ((size_t) block, 0.0f);
+            juce::Random random (1);
+            out.clear();
+
+            for (int b = 0; b < (int) (3.0 * rate / block); ++b)
+            {
+                for (int i = 0; i < block; ++i)
+                {
+                    const double t = (b * block + i) / rate;
+                    const auto v = (float) (0.5 * std::exp (-t / 0.6) * std::sin (2 * juce::MathConstants<double>::pi * 110 * t));
+                    buffer.setSample (0, i, v);
+                    buffer.setSample (1, i, v);
+
+                    for (int ch = 2; ch < buffer.getNumChannels(); ++ch)
+                        buffer.setSample (ch, i, loop ? back[(size_t) i] : sideNoise * (random.nextFloat() - 0.5f));
+                }
+
+                q.processBlock (buffer, midi);
+
+                for (int i = 0; i < block; ++i)
+                {
+                    out.push_back (buffer.getSample (0, i));
+                    back[(size_t) i] = std::tanh (2.0f * buffer.getSample (0, i));
+                }
+            }
+        };
+        const auto between = [] (const std::vector<float>& y, double from, double to)
+        {
+            double sum = 0.0;
+
+            for (auto i = (size_t) (from * rate); i < (size_t) (to * rate); ++i)
+                sum += (double) y[i] * y[i];
+
+            return 10 * std::log10 (sum / ((to - from) * rate) + 1e-30);
+        };
+
+        // The guitar alone is the main input: a loud sidechain does not leak into an amp without a room.
+        auto t = makePlugin();
+        s->loadBuiltInPreset ("clean.json");
+        t->loadBuiltInPreset ("clean.json");
+        waitForBuild (*s);
+        waitForBuild (*t);
+        std::vector<float> withSide, without;
+        run (*s, false, 0.5f, withSide);
+        run (*t, false, 0.0f, without);
+        float most = 0.0f;
+
+        for (size_t i = 0; i < withSide.size(); ++i)
+            most = juce::jmax (most, std::abs (withSide[i] - without[i]));
+
+        check (accepted && s->getTotalNumInputChannels() == 4 && most < 1e-6f,
+               "the sidechain bus turns on (4 inputs) and a loud noise there does not reach the amp: biggest difference "
+                   + juce::String (juce::Decibels::gainToDecibels (most, -200.0f), 0) + " dB");
+
+        auto file = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("custom_amp_sidechain.json");
+        auto effect = juce::JSON::parse (juce::File::getCurrentWorkingDirectory().getChildFile ("presets/effect_room_for_another_amp.json"));
+        effect["chain"][0].getDynamicObject()->setProperty ("volume_db", -20);
+        file.replaceWithText (juce::JSON::toString (effect));
+        s->loadPresetFile (file);
+        waitForBuild (*s);
+        std::vector<float> silent, looped;
+        run (*s, false, 0.0f, silent);
+        run (*s, true, 0.0f, looped);
+        const double silentFall = between (silent, 2.4, 2.6) - between (silent, 0.9, 1.1), loopFall = between (looped, 2.4, 2.6) - between (looped, 0.9, 1.1);
+        check (! s->getStatus().isError && s->getStatus().text.contains ("sidechain") && silentFall < -15 && loopFall > -3,
+               "effect_room_for_another_amp: from 1 s to 2.5 s the note falls " + juce::String (silentFall, 1) + " dB with a silent sidechain, "
+                   + juce::String (loopFall, 1) + " dB with the other amp's sound there (it feeds back)");
+        file.deleteFile();
+    }
+
     std::cout << "A preset file with a typo, then fixed while the plugin watches it\n";
     auto file = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("custom_amp_test.json");
     file.replaceWithText (R"({ "name": "Test", "chain": [ { "type": "gain", "drive_db": 12, "curv": "tube" } ] })");
@@ -859,7 +942,8 @@ int main (int argc, char* argv[])
                                                        { "instrument_talking_guitar.json", 7 }, { "instrument_overtone_singer.json", 7 }, { "effect_strings.json", 4 },
                                                        { "effect_restring.json", 5 }, { "effect_bow.json", 6 }, { "effect_talk_box.json", 7 },
                                                        { "effect_wine_glass.json", 4 }, { "effect_church_bell.json", 4 },
-                                                       { "effect_drum_head.json", 4 }, { "effect_glockenspiel_bar.json", 4 } };
+                                                       { "effect_drum_head.json", 4 }, { "effect_glockenspiel_bar.json", 4 },
+                                                       { "effect_room_for_another_amp.json", 4 } };
         int right = 0;
 
         for (auto& [fileName, count] : knobCounts)

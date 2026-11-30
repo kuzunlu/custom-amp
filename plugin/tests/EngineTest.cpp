@@ -599,6 +599,54 @@ void roomChecks (const juce::File& root)
     check (octaveOverNote (fixedSpot) < 0 && octaveOverNote (spot) > 10 && spot == again,
            "bloom to the octave at 0.4 m: at 3 s the octave is " + juce::String (octaveOverNote (fixedSpot), 1) + " dB against the note without "
                + "find_spot, " + juce::String (octaveOverNote (spot), 1) + " dB with it; two runs are the same sample for sample");
+
+    // listen "sidechain": the room effect in front of ANOTHER amp (here the clean preset, a second engine), whose output
+    // comes back to the sidechain one 64-sample block late, as in a DAW. Without the sidechain the guitar passes unchanged.
+    const auto throughAnother = [&root, rate] (bool connected)
+    {
+        auto effect = loadJson (root.getChildFile ("presets/effect_room_for_another_amp.json"));
+        effect.getDynamicObject()->removeProperty ("panel");
+        effect["chain"][0].getDynamicObject()->setProperty ("volume_db", -20);
+        auto clean = loadJson (root.getChildFile ("presets/clean.json"));
+        clean.getDynamicObject()->removeProperty ("panel");
+        amp::Engine::Options options;
+        options.presetFolder = root.getChildFile ("presets");
+        options.irOverride = juce::File ("C:/no/such/folder/ir.wav");
+        options.sampleRate = rate;
+        options.maxBlock = 256;
+        options.preset = effect;
+        amp::Engine room (options);
+        options.preset = clean;
+        amp::Engine other (options);
+        options.preset = juce::JSON::parse (R"({ "name": "nothing", "auto_level": false, "chain": [] })");
+        amp::Engine nothing (options);  // the plugin with no blocks: the guitar through the oversampling only
+        auto x = dyingNote (110, 4.0, rate);
+        auto guitar = x;
+        std::vector<double> side (64, 0.0);
+        bool unchanged = true;
+
+        for (size_t i = 0; i < x.size(); i += 64)
+        {
+            const int n = (int) std::min ((size_t) 64, x.size() - i);
+            room.process (x.data() + i, n, connected ? side.data() : nullptr);
+            nothing.process (guitar.data() + i, n);
+
+            for (int k = 0; k < n; ++k)
+                unchanged = unchanged && x[i + (size_t) k] == guitar[i + (size_t) k];
+
+            other.process (x.data() + i, n);  // the other amp plays what the room effect put out
+            std::copy (x.begin() + (int) i, x.begin() + (int) i + n, side.begin());  // ... and it reaches the sidechain next block
+        }
+
+        return std::make_pair (x, unchanged);
+    };
+    const auto [alone, passes] = throughAnother (false);
+    const auto [looped, changed] = throughAnother (true);
+    const double aloneFall = level (alone, 2.4, 2.6) - level (alone, 0.9, 1.1), loopedFall = level (looped, 2.4, 2.6) - level (looped, 0.9, 1.1);
+    check (passes && ! changed && aloneFall < -10 && std::abs (loopedFall) < 3,
+           "the room through another amp (its output at the sidechain, one block late): from 1 s to 2.5 s the note falls "
+               + juce::String (aloneFall, 1) + " dB with nothing at the sidechain (the guitar passes unchanged), " + juce::String (loopedFall, 1)
+               + " dB with it");
 }
 
 void linearTwinChecks()
@@ -1580,26 +1628,40 @@ void mouthChecks()
 // very start, 14 dB above the rest of the riff in a demo. Its first 30 ms against the loudest moment after it.
 void mouthStartCheck (const juce::File& root)
 {
-    auto preset = loadJson (root.getChildFile ("presets/instrument_talking_guitar.json"));
-    preset.getDynamicObject()->removeProperty ("panel");
-    amp::Engine::Options options;
-    options.preset = preset;
-    options.presetFolder = root.getChildFile ("presets");
-    options.sampleRate = 48000.0;
-    options.maxBlock = 256;
-    amp::Engine engine (options);
-    auto x = amp::makeLevelRiff (48000.0);
+    // The first 30 ms peak against the loudest moment after it, with the mouth's glide_ms set (-1 = the preset's own).
+    auto startRatio = [&] (double glideMs)
+    {
+        auto preset = loadJson (root.getChildFile ("presets/instrument_talking_guitar.json"));
+        preset.getDynamicObject()->removeProperty ("panel");
 
-    for (size_t i = 0; i < x.size(); i += 256)
-        engine.process (x.data() + i, (int) std::min ((size_t) 256, x.size() - i));
+        if (glideMs >= 0)
+            for (auto& b : *preset["chain"].getArray())
+                if (b["type"] == "mouth")
+                    b.getDynamicObject()->setProperty ("glide_ms", glideMs);
 
-    double start = 0, after = 0;
+        amp::Engine::Options options;
+        options.preset = preset;
+        options.presetFolder = root.getChildFile ("presets");
+        options.sampleRate = 48000.0;
+        options.maxBlock = 256;
+        amp::Engine engine (options);
+        auto x = amp::makeLevelRiff (48000.0);
 
-    for (size_t i = 0; i < x.size(); ++i)
-        (i < (size_t) (0.03 * 48000) ? start : after) = std::max (i < (size_t) (0.03 * 48000) ? start : after, std::abs (x[i]));
+        for (size_t i = 0; i < x.size(); i += 256)
+            engine.process (x.data() + i, (int) std::min ((size_t) 256, x.size() - i));
 
-    check (start < 1.5 * after, "the talking guitar's first note after a reset: its first 30 ms peak " + juce::String (20 * std::log10 (start / after), 1)
-                              + " dB against the loudest moment after it (a jumping mouth gave a burst above everything)");
+        double start = 0, after = 0;
+
+        for (size_t i = 0; i < x.size(); ++i)
+            (i < (size_t) (0.03 * 48000) ? start : after) = std::max (i < (size_t) (0.03 * 48000) ? start : after, std::abs (x[i]));
+
+        return start / after;
+    };
+
+    const double glides = startRatio (-1), jumps = startRatio (0);
+    check (glides < 1.5, "the talking guitar's first note after a reset: its first 30 ms peak " + juce::String (20 * std::log10 (glides), 1)
+                             + " dB against the loudest moment after it (a jumping mouth gave a burst above everything)");
+    check (jumps > 3, "with glide_ms 0 (the old jump) the burst is back: " + juce::String (20 * std::log10 (jumps), 1) + " dB");
 }
 
 void powerChecks()

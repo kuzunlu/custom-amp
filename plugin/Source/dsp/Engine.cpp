@@ -303,7 +303,7 @@ Engine::Engine (const Options& options)
     reset();
 }
 
-void Engine::process (double* x, int n) noexcept
+void Engine::process (double* x, int n, const double* sidechain) noexcept
 {
     if (amp.room == nullptr || ! amp.room->enabled)
     {
@@ -318,7 +318,7 @@ void Engine::process (double* x, int n) noexcept
         const int c = std::min (n - done, amp.room->maxChunk());
         amp.room->addFeedback (x + done, c);
         processAmp (x + done, c);
-        amp.room->hear (x + done, c);
+        amp.room->hear (! amp.room->listensToSidechain() ? x + done : sidechain != nullptr ? sidechain + done : nullptr, c);
         done += c;
     }
 }

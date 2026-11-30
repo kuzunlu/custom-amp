@@ -218,6 +218,18 @@ commit. (Checked: a 0.1 dB change of brit_800's master shows as -43 dB, so it fa
   string_tone_hz did NOT stop them, it made them worse): a broadband loop through a bright high-gain amp, like a real
   rig's microphonic squeal. Checked (EngineTest): clean + room at 0.4 m, -20 dB, harmonic 2: at 3 s the octave is
   -34.0 dB against the note without find_spot and +38.9 dB with it; two runs are equal sample for sample.
+  **Through another amp** (`listen: "sidechain"`, 2026-11-30, the user's idea: "the plugin will have a sidechain channel...
+  the normal input is going to be my guitar"): the plugin has a second input bus "Sidechain" (stereo, off until the DAW
+  routes something there; `isBusesLayoutSupported`: off, mono or stereo). The guitar is the MAIN bus only now
+  (`getMainBusNumInputChannels`: with the total, a turned-on sidechain was averaged into the guitar). `Engine::process`
+  takes the sidechain (mono average, as it comes, no Input knob) and such a room's `hear` gets it instead of the amp's
+  output (nullptr = silence: the guitar passes, apart from the oversampling). The DAW's loop adds its own delay (often one
+  block) on top of distance_m. Preset `effect_room_for_another_amp` (only the room, auto level off). Not done: the
+  standalone app can not turn the bus on (a real amp miked back in would need it); the warm-up of a new engine hears no
+  sidechain. Checked: EngineTest (the clean preset as the other amp, its output back one 64-sample block late): from 1 s
+  to 2.5 s a dying note falls -13.1 dB with nothing at the sidechain, 0.0 dB with it; with nothing it equals an empty
+  chain sample for sample. PluginTest: the bus turns on (4 inputs), a loud noise at the sidechain does not reach an amp
+  without a room, and the effect feeds back through a tanh "amp" one block later.
 - **Strings** (sympathetic strings, `Strings.h/.cpp`, 2026-11-26): anywhere in a chain (not in a feedback loop).
   One resonator per note in `notes` (a `text-list`: names like F#3 or Hz; default a guitar's open strings E2-E4):
   v = coupling x input + gain x lowpass(v one period ago); output = input + mix x all strings. The 1-pole low-pass at
@@ -349,7 +361,7 @@ commit. (Checked: a 0.1 dB change of brit_800's master shows as -43 dB, so it fa
   guitar's crunch amp, no cab; Whistle = vowel).
   **Follow glides (10 ms)** (2026-11-27): after a reset "the loudest lately" is the first note itself, so follow pointed
   to the far end at once and the shape jumped there: a burst at the start (talking guitar demo 13.6 dB above the riff's
-  99.9% level; `mouthStartCheck`: 17.6 dB over the loudest later moment, now 0.9). Talking guitar and talk box references
+  99.9% level; `mouthStartCheck`: 17.6 dB over the loudest later moment, now 0.9). `glide_ms` (default 10; 0 = the old jump, and the check shows the 17.6 dB burst back). Talking guitar and talk box references
   recorded again. Still open: moving FAST adds energy in this tube (pressure-wave joints are only right for a shape
   standing still): a 220 Hz sine, follow from a reset, against every fixed shape 0-4 in 0.1 steps: overtone follow 4
   +28.7 dB (10 ms glide), +19.4 (50 ms); vowels follow 2 +9.4 / +3.5. Power-normalized joints (Gray and Markel) took off

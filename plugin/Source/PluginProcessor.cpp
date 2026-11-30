@@ -12,7 +12,8 @@ static constexpr juce::uint32 mergeKnobMs = 800;  // moves of the same knob clos
 
 CustomAmpProcessor::CustomAmpProcessor()
     : AudioProcessor (BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo(), true)
-                                       .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
+                                       .withOutput ("Output", juce::AudioChannelSet::stereo(), true)
+                                       .withInput ("Sidechain", juce::AudioChannelSet::stereo(), false)),  // another amp, for the room
       parameters (*this, nullptr, "PARAMETERS", createParameterLayout())
 {
     inputParam = parameters.getRawParameterValue ("input_db");
@@ -175,7 +176,8 @@ bool CustomAmpProcessor::isBusesLayoutSupported (const BusesLayout& layouts) con
         return set == juce::AudioChannelSet::mono() || set == juce::AudioChannelSet::stereo();
     };
 
-    return ok (layouts.getMainInputChannelSet()) && ok (layouts.getMainOutputChannelSet());
+    const bool sidechainOk = layouts.inputBuses.size() < 2 || layouts.inputBuses[1].isDisabled() || ok (layouts.inputBuses[1]);
+    return ok (layouts.getMainInputChannelSet()) && ok (layouts.getMainOutputChannelSet()) && sidechainOk;
 }
 
 int CustomAmpProcessor::factorLog2ForRate (double rate) const
@@ -677,6 +679,7 @@ void CustomAmpProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     mono.assign ((size_t) currentBlock, 0.0);
     monoOld.assign ((size_t) currentBlock, 0.0);
     twinBuffer.assign ((size_t) currentBlock, 0.0);
+    side.assign ((size_t) currentBlock, 0.0);
     fadeLength = juce::jmax (1, (int) (fadeSeconds * sampleRate));
     inputGain.reset (sampleRate, 0.02);
     outputGain.reset (sampleRate, 0.02);
@@ -749,7 +752,11 @@ void CustomAmpProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
             twinFade = 0;
         }
 
-    const int numIn = getTotalNumInputChannels(), numOut = getTotalNumOutputChannels();
+    const int numIn = getMainBusNumInputChannels(), numOut = getTotalNumOutputChannels();
+    // (A buffer with fewer channels than the buses, as some test code gives: no sidechain, instead of reading past it.)
+    const bool sideFits = getBusCount (true) > 1 && buffer.getNumChannels() >= getTotalNumInputChannels();
+    const auto sideBuffer = sideFits ? getBusBuffer (buffer, true, 1) : juce::AudioBuffer<float>();
+    const int numSide = sideBuffer.getNumChannels();
     const int numSamples = buffer.getNumSamples();
 
     if (engine == nullptr || numIn == 0)
@@ -791,6 +798,19 @@ void CustomAmpProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
         }
 
         historyWrite.store (write);
+
+        // The sidechain (another amp's sound, for a room that listens to it): the average of its channels, as it comes.
+        for (int i = 0; i < n && numSide > 0; ++i)
+        {
+            double sum = 0.0;
+
+            for (int ch = 0; ch < numSide; ++ch)
+                sum += (double) sideBuffer.getSample (ch, start + i);
+
+            side[(size_t) i] = sum / numSide;
+        }
+
+        const double* heard = numSide > 0 ? side.data() : nullptr;
         const bool fading = fadingEngine != nullptr && fadePos < fadeLength;
 
         if (twin != nullptr)
@@ -799,11 +819,11 @@ void CustomAmpProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
         if (fading)
             std::copy (mono.begin(), mono.begin() + n, monoOld.begin());
 
-        engine->process (mono.data(), n);
+        engine->process (mono.data(), n, heard);
 
         if (fading)
         {
-            fadingEngine->process (monoOld.data(), n);
+            fadingEngine->process (monoOld.data(), n, heard);
 
             for (int i = 0; i < n; ++i)
             {

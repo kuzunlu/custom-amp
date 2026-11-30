@@ -7,7 +7,7 @@ namespace amp
 {
 
 Room::Room (const Cfg& cfg, const BuildContext& ctx)
-    : Block (cfg, { "distance_m", "volume_db", "sustain_s", "string_tone_hz", "mute_db", "harmonic", "find_spot", "feedback_s" })
+    : Block (cfg, { "distance_m", "volume_db", "sustain_s", "string_tone_hz", "mute_db", "harmonic", "find_spot", "feedback_s", "listen" })
 {
     rate = ctx.rate;
     distance = cfg.number ("distance_m", 0.5);
@@ -15,6 +15,12 @@ Room::Room (const Cfg& cfg, const BuildContext& ctx)
     harmonic = cfg.number ("harmonic", 1.0);
     findSpot = cfg.flag ("find_spot", false);
     const double feedbackS = cfg.number ("feedback_s", 6.0);
+    const auto listen = cfg.text ("listen", "amp");
+
+    if (listen != "amp" && listen != "sidechain")
+        throw PresetError ("room: listen must be \"amp\" or \"sidechain\", got \"" + listen + "\"");
+
+    sidechain = listen == "sidechain";
 
     if (harmonic < 1 || harmonic > 8 || harmonic != std::floor (harmonic))
         throw PresetError ("room: harmonic must be a whole number from 1 to 8, got " + juce::String (harmonic));
@@ -144,7 +150,7 @@ void Room::hear (const double* output, int n) noexcept
 {
     for (int i = 0; i < n; ++i)
     {
-        air[(size_t) airWrite] = output[i];
+        air[(size_t) airWrite] = output != nullptr ? output[i] : 0.0;
         airWrite = (airWrite + 1) % (int) air.size();
     }
 }
@@ -169,7 +175,8 @@ void Room::setNote (double newPeriod) noexcept
 
 juce::String Room::describe() const
 {
-    return "the sound reaches the guitar after " + juce::String (1000.0 * delay / rate, 2) + " ms (" + juce::String (distance, 2) + " m), "
+    return juce::String (sidechain ? "it listens to the other amp at the sidechain input; " : "")
+           + "the sound reaches the guitar after " + juce::String (1000.0 * delay / rate, 2) + " ms (" + juce::String (distance, 2) + " m), "
            + (holdSamples < 0 ? juce::String ("the feedback never stops by itself")
                               : "the feedback stops " + juce::String (holdSamples / rate, 1) + " s after each pick");
 }

@@ -194,6 +194,7 @@ private:
     juce::String xrayName;
     int latestTwinGeneration = 0, twinFade = 0;
     std::vector<double> twinBuffer;
+    std::vector<double> side;  // the sidechain input (another amp), mono, for a room with listen "sidechain"
     juce::SmoothedValue<double, juce::ValueSmoothingTypes::Multiplicative> inputGain { 1.0 }, outputGain { 1.0 };
     double currentRate = 0.0;
     int currentBlock = 512;

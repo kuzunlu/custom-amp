@@ -725,6 +725,15 @@
           "short": "How long the amp can keep a note going after you pick it. 60 (the top) = it never stops.",
           "tooltip": "After each pick attack the sound from the amp can push the string for this long. Then the string counts as muted, as if your hand were on it: the feedback dies in about 50 ms. Picking again starts the time again. It is needed because the feedback lives only inside the plugin: your real string fades away into your guitar's hum, so the plugin can not hear your hand. At 60 s (the top of the knob) it never stops by itself: only a fast drop of your input (a hand on loud strings) or silence below Muted below stops it."
         },
+        "listen": {
+          "label": "Speaker", "type": "choice", "default": "amp",
+          "choices": {
+            "amp": "This plugin's own sound (the amp before the room).",
+            "sidechain": "Another amp: its output comes in at the plugin's sidechain input. Put this plugin (with only the room in it) before the other amp, so the guitar plus the string's motion goes into that amp, and route that amp's output to this plugin's sidechain. The DAW's loop adds its own delay (often one audio block, a few ms) on top of the distance."
+          },
+          "short": "Which speaker pushes the string: this plugin's amp, or another amp at the sidechain input.",
+          "tooltip": "With \"sidechain\" the room can make feedback through any amp: another plugin, or a real amp recorded back into the computer. Your guitar stays on the normal input. With nothing at the sidechain input the room hears silence, so the guitar passes through unchanged. The loudness is taken as it comes: the other amp's normal level counts as -20 dBFS, like this plugin's own output."
+        },
         "harmonic": {
           "label": "Ring at harmonic", "type": "number", "unit": "", "min": 1, "max": 8, "default": 1, "step": 1,
           "short": "1 = the whole string. 2, 3, ...: like a finger resting lightly at 1/2, 1/3 of the string: the feedback blooms into that harmonic.",
@@ -912,6 +921,11 @@
           "label": "Follow release", "type": "number", "unit": "ms", "min": 10, "max": 1000, "default": 80, "scale": "log",
           "short": "How fast the vowel goes back as a note fades.",
           "tooltip": "The level rises in 5 ms and falls back in this time (to 37%)."
+        },
+        "glide_ms": {
+          "label": "Follow glide", "type": "number", "unit": "ms", "min": 0, "max": 100, "default": 10,
+          "short": "How smoothly the mouth moves to the shape your playing asks for. 0 = it jumps there at once.",
+          "tooltip": "A real mouth can not change shape at once. With Follow on, the shape moves towards where your playing points and gets 63% of the way in this time. 0 = the old jump: the first note after a load then starts with a loud burst (about 18 dB on the talking guitar). Longer glides also make a fast-moving mouth add less sound of its own."
         },
         "length_cm": {
           "label": "Tract length", "type": "number", "unit": "cm", "min": 8, "max": 30, "default": 17.15,
