@@ -148,7 +148,7 @@ commit. (Checked: a 0.1 dB change of brit_800's master shows as -43 dB, so it fa
   R, L, C (`speaker_hz`, `speaker_peak` = z at resonance, `speaker_q`). The tubes are current sources (Koren's pentode
   model: current from the grid only) with their plate resistance across the load: swing x (z || k) / (1 || k), k = 2 rp
   / raa (rp / pairs), so z = 1 gives the old output exactly. The filter (`Iir`, bilinear at the core rate, `bilinear()`
-  in Circuit.cpp: the same steps as `digitalFilter`, a copy, could be shared) sits between `PushPull::difference` and
+  in Circuit.cpp, which `digitalFilter` uses too) sits between `PushPull::difference` and
   `PushPull::limit` (shape split in two, bit-identical), so the supply still limits the voltage (a high impedance clips
   sooner). In a loop it uses peek/commit and its b0 joins `maxSlope` (about 6.5 at 192 kHz; the presets' 8 kHz post
   low-passes keep the product small). rp: from the datasheets at 250 V class A, the points the models were fitted to
