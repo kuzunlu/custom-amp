@@ -347,6 +347,14 @@ commit. (Checked: a 0.1 dB change of brit_800's master shows as -43 dB, so it fa
   Checked (EngineTest, 96 and 384 kHz): 0-4 in half steps 1231 1368* 1572 1745* 1961 2154* 2353 2544* 2741 Hz (* =
   blend, always between), at least 9.1 dB above everything else. Preset `instrument_overtone_singer` (the talking
   guitar's crunch amp, no cab; Whistle = vowel).
+  **Follow glides (10 ms)** (2026-11-27): after a reset "the loudest lately" is the first note itself, so follow pointed
+  to the far end at once and the shape jumped there: a burst at the start (talking guitar demo 13.6 dB above the riff's
+  99.9% level; `mouthStartCheck`: 17.6 dB over the loudest later moment, now 0.9). Talking guitar and talk box references
+  recorded again. Still open: moving FAST adds energy in this tube (pressure-wave joints are only right for a shape
+  standing still): a 220 Hz sine, follow from a reset, against every fixed shape 0-4 in 0.1 steps: overtone follow 4
+  +28.7 dB (10 ms glide), +19.4 (50 ms); vowels follow 2 +9.4 / +3.5. Power-normalized joints (Gray and Markel) took off
+  only 7-9 dB and were not kept; the per-shape levels (17.7-67.8 overtone, 13.1-85.5 vowels) do not explain it either.
+  The overtone preset uses follow 0.
   **`EngineTest render` now runs with denormals off (`ScopedNoDenormals`, as the plugin's processBlock)**: without it
   the talking guitar measured 10-15% (tiny dying numbers in the tube; it changed with the vowel). Older CPU numbers in
   this file came from render without it, so some may be a little high.

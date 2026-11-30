@@ -1575,6 +1575,33 @@ void mouthChecks()
     }
 }
 
+// The first note after a reset, through the talking guitar preset (follow 2): "the loudest lately" is that note itself,
+// so follow points to the far end at once. The mouth glides there (10 ms); when it jumped, the tube gave a burst at the
+// very start, 14 dB above the rest of the riff in a demo. Its first 30 ms against the loudest moment after it.
+void mouthStartCheck (const juce::File& root)
+{
+    auto preset = loadJson (root.getChildFile ("presets/instrument_talking_guitar.json"));
+    preset.getDynamicObject()->removeProperty ("panel");
+    amp::Engine::Options options;
+    options.preset = preset;
+    options.presetFolder = root.getChildFile ("presets");
+    options.sampleRate = 48000.0;
+    options.maxBlock = 256;
+    amp::Engine engine (options);
+    auto x = amp::makeLevelRiff (48000.0);
+
+    for (size_t i = 0; i < x.size(); i += 256)
+        engine.process (x.data() + i, (int) std::min ((size_t) 256, x.size() - i));
+
+    double start = 0, after = 0;
+
+    for (size_t i = 0; i < x.size(); ++i)
+        (i < (size_t) (0.03 * 48000) ? start : after) = std::max (i < (size_t) (0.03 * 48000) ? start : after, std::abs (x[i]));
+
+    check (start < 1.5 * after, "the talking guitar's first note after a reset: its first 30 ms peak " + juce::String (20 * std::log10 (start / after), 1)
+                              + " dB against the loudest moment after it (a jumping mouth gave a burst above everything)");
+}
+
 void powerChecks()
 {
     std::cout << "Power tubes against their datasheets\n";
@@ -2150,6 +2177,7 @@ int main (int argc, char* argv[])
             restringChecks();
             bowChecks();
             mouthChecks();
+            mouthStartCheck (root);
             bodyChecks();
             roomChecks (root);
             settingsChecks (root);

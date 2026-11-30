@@ -63,6 +63,7 @@ private:
     double lastLip = 0, now = 2;
     double level = 0, loudest = 0, rise = 0, fall = 0, forget = 0;  // the playing level, against the loudest lately
     int untilShape = 0, shapeEvery = 48;
+    double glide = 0.1;  // follow: how far the shape moves towards where the playing points, per reshape (10 ms)
 };
 
 } // namespace amp

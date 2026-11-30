@@ -100,6 +100,7 @@ Mouth::Mouth (const Cfg& cfg, const BuildContext& ctx, const Shape* shape)
     fall = std::exp (-1 / (followMs / 1000 * rate));
     forget = std::exp (-1 / (3.0 * rate));  // "the loudest lately": falls back over about 3 s
     shapeEvery = std::max (1, juce::roundToInt (rate / 1000));
+    glide = 1 - std::exp (-shapeEvery / (0.01 * rate));
     setShape (vowel);
 
     // Level: each vowel set so a guitar-like tone (a 110 Hz sawtooth, its harmonics falling 6 dB per octave) comes out
@@ -205,7 +206,11 @@ void Mouth::process (double* x, int n) noexcept
             if (--untilShape <= 0)
             {
                 untilShape = shapeEvery;
-                setShape (juce::jlimit (0.0, 4.0, vowel + follow * (loudest > 0 ? level / loudest : 0.0)));
+                // A mouth can not change shape at once: it glides there (10 ms). Jumping, the first note after a reset
+                // (when "the loudest lately" is that note itself) swung the whole range in one step, and the tube gave a
+                // burst 14 dB (talking guitar) to 25 dB (overtone singer) above the rest of the playing.
+                const double target = juce::jlimit (0.0, 4.0, vowel + follow * (loudest > 0 ? level / loudest : 0.0));
+                setShape (now + glide * (target - now));
             }
         }
 
