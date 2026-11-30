@@ -17,9 +17,14 @@ namespace amp
 //             1, 2, 2.4, 3, 4, 5, 5.33, 6, 8 x the hum; Rossing, The Science of Percussion Instruments)
 // Each mode falls 60 dB in decay_s x (lowest / its frequency)^high_damping (higher modes die sooner: losses in the
 // material and to the air grow with frequency). Each mode answers a note right on it like a sympathetic string does
-// (coupling / (1 - what it keeps per period)), so a long-ringing mode is louder and pickier. NOT physics: every mode is
-// driven and heard equally (as if struck and listened to where all of them move; a real spot weights them by their
-// shapes). Output = the input + mix x the object.
+// (coupling / (1 - what it keeps per period)), so a long-ringing mode is louder and pickier. Without `strike` and
+// `listen` every mode is driven and heard equally (NOT physics: as if struck and listened to where all of them move).
+// With them, each mode is weighted by its shape where it is struck times its shape where it is heard (shapes with a
+// mean square of 1 over the object, so the average spot is about as loud as before): a spot on a mode's node does not
+// excite it or does not hear it. Positions 0 to 1: bar along it (0 = an end), membrane from the centre to the edge,
+// plate along its diagonal, glass around the rim in turns (a ring's modes come in pairs, so only the distance between
+// the two spots counts: cos (2 pi n (listen - strike))). The bell has none (its partials are not derived).
+// Output = the input + mix x the object.
 class Body final : public Block
 {
 public:
@@ -31,6 +36,19 @@ public:
 
     // The object's mode frequencies as multiples of its lowest, in order, up to `highest` x the lowest.
     static std::vector<double> modeRatios (const juce::String& object, double highest);
+
+    // One mode: its frequency (as a multiple of the lowest) and what its shape needs (ring or Bessel order, plate
+    // numbers, the bar's or Bessel function's root).
+    struct Pattern
+    {
+        double ratio = 1;
+        int m = 0, n = 0;
+        double root = 0;
+    };
+
+    static std::vector<Pattern> modePatterns (const juce::String& object, double highest);
+    static double shapeAt (const juce::String& object, const Pattern& p, double position);  // mean square 1 over the object
+    static double spotWeight (const juce::String& object, const Pattern& p, double strike, double listen);
 
 private:
     struct Mode

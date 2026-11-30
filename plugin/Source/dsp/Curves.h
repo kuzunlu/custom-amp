@@ -141,10 +141,11 @@ struct PushPull
 
     // The pair without its output soft limit, at full supply and no bias shift. The real pair is never
     // steeper: sag scales its slope by pow (h, pentodeEx - 1) <= 1, the soft limit only flattens it.
-    double unlimited (double x) const noexcept
+    // common: a voltage added to both grids (bias tremolo).
+    double unlimited (double x, double common = 0.0) const noexcept
     {
-        const double ia = lookup (gridClamp (bias + x));
-        const double ib = lookup (gridClamp (bias - x)) * weaker;
+        const double ia = lookup (gridClamp (bias + common + x));
+        const double ib = lookup (gridClamp (bias + common - x)) * weaker;
         return quarter * (ia - ib) * scale;
     }
 

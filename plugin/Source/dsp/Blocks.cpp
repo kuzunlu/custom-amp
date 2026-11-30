@@ -386,7 +386,7 @@ Power::Power (const Cfg& cfg, const BuildContext& ctx)
                         "pre", "post", "oversample", "bias_shift", "shift_attack_ms", "shift_release_ms",
                         "supply_ohms", "supply_uf", "preamp_targets", "preamp_filter_ms", "transformer_low_hz",
                         "transformer_sat_hz", "pairs", "coupling_nf", "grid_ohms", "linear", "speaker_hz", "speaker_peak",
-                        "speaker_q", "speaker_rise_hz" })
+                        "speaker_q", "speaker_rise_hz", "tremolo_hz", "tremolo_v" })
 {
     const double plateV = cfg.number ("plate_v", 450.0);
     const double screenV = cfg.number ("screen_v", 0.0);
@@ -396,6 +396,17 @@ Power::Power (const Cfg& cfg, const BuildContext& ctx)
     supply = tubes.supply (1.0);
     double idleDraw = 0.0;
     offset = tubes.shape (0.0, supply, 0.0, 0.0, idleDraw);  // mismatched tubes leave a step at rest
+
+    // Bias tremolo: a slow oscillator adds the same voltage to both grids. The pair cancels it (matched tubes: nothing
+    // of it reaches the output), but the tubes' gain follows their bias, so the sound pulses; crossover distortion and
+    // the current they take (the supply) pulse with it. As in amps with a bias-vary tremolo (a phase-shift oscillator).
+    const double tremHz = cfg.number ("tremolo_hz", 0.0);
+    tremV = cfg.number ("tremolo_v", 10.0);
+
+    if ((tremHz != 0 && (tremHz < 0.5 || tremHz > 20)) || tremV < 0 || tremV > 60)
+        throw PresetError ("power: tremolo_hz must be 0 (off) or from 0.5 to 20 and tremolo_v from 0 to 60");
+
+    tremStep = 2 * juce::MathConstants<double>::pi * tremHz / ctx.rate;
 
     // The speaker as the load (Thiele-Small's electrical side): the voice coil's resistance Re and inductance Le in
     // series with the cone's resonance (a parallel R, L, C: peak, Q). z = Z / the nominal impedance raa_ohms is quoted
@@ -511,6 +522,7 @@ void Power::reset() noexcept
         load.reset();
 
     sa = sb = 0.0;
+    tremPhase = trem = 0.0;
     h = 1.0;
     supply = tubes.supply (1.0);
     supplyV = supplyIdle;
@@ -545,7 +557,7 @@ void Power::stepSupply (double draw) noexcept
 void Power::nextShifts (double v) noexcept
 {
     // Each grid charges its coupling capacitor when it goes above 0 V, then drifts back.
-    const double ga = tubes.bias + sa + v, gb = tubes.bias + sb - v;
+    const double ga = tubes.bias + sa + trem + v, gb = tubes.bias + sb + trem - v;
 
     if (ga > 0)
         sa -= shiftAmount * shiftAttack * ga;
@@ -564,9 +576,13 @@ void Power::process (double* x, int n) noexcept
         const double v = pre.tick (x[i]) * drive;
         setHeadroom (headroom != nullptr ? headroom[i] : 1.0);
         double draw = idleCurrent;
+
+        if (tremStep > 0)
+            nextTremolo();
+
         const double y = linear    ? (speaker ? load.tick (linSlope * v) : linSlope * v)
-                         : speaker ? PushPull::limit (load.tick (tubes.difference (v, supply, sa, sb, draw)), supply) - offset
-                                   : tubes.shape (v, supply, sa, sb, draw) - offset;
+                         : speaker ? PushPull::limit (load.tick (tubes.difference (v, supply, sa + trem, sb + trem, draw)), supply) - offset
+                                   : tubes.shape (v, supply, sa + trem, sb + trem, draw) - offset;
 
         if (shiftAmount != 0)
             nextShifts (v);
@@ -596,6 +612,18 @@ double Power::transformer (double y) const noexcept
 void Power::beginSample (int n) noexcept
 {
     setHeadroom (headroom != nullptr ? headroom[n] : 1.0);
+
+    if (tremStep > 0)
+        nextTremolo();
+}
+
+void Power::nextTremolo() noexcept
+{
+    trem = tremV * std::sin (tremPhase);
+    tremPhase += tremStep;
+
+    if (tremPhase > juce::MathConstants<double>::twoPi)
+        tremPhase -= juce::MathConstants<double>::twoPi;
 }
 
 double Power::peek (double v) const noexcept
@@ -604,8 +632,8 @@ double Power::peek (double v) const noexcept
     triedU = u;
     triedDraw = idleCurrent;
     triedY = linear    ? (speaker ? load.peek (linSlope * u) : linSlope * u)
-             : speaker ? PushPull::limit (load.peek (tubes.difference (u, supply, sa, sb, triedDraw)), supply) - offset
-                       : tubes.shape (u, supply, sa, sb, triedDraw) - offset;
+             : speaker ? PushPull::limit (load.peek (tubes.difference (u, supply, sa + trem, sb + trem, triedDraw)), supply) - offset
+                       : tubes.shape (u, supply, sa + trem, sb + trem, triedDraw) - offset;
     return post.peek (transformer (triedY)) * level;
 }
 
@@ -879,7 +907,12 @@ double Gain::maxSlope() const
 
 double Power::maxSlope() const
 {
-    const double pair = steepest ([this] (double x) { return tubes.unlimited (x); }, 4 * std::abs (tubes.bias));
+    double pair = steepest ([this] (double x) { return tubes.unlimited (x); }, 4 * std::abs (tubes.bias));
+
+    // Bias tremolo moves both grids together: the pair is steepest where the bias is hottest.
+    for (double c : { -1.0, -0.5, 0.5, 1.0 })
+        if (tremStep > 0)
+            pair = std::max (pair, steepest ([this, c] (double x) { return tubes.unlimited (x, c * tremV); }, 4 * std::abs (tubes.bias)));
     return firstGain (pre) * drive * pair * (speaker ? std::abs (load.b[0]) : 1.0) * firstGain (post) * level;
 }
 

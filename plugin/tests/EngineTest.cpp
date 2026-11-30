@@ -430,6 +430,45 @@ void speakerChecks()
                + " dB, 5 kHz +" + juce::String (open5k, 1) + " -> +" + juce::String (loop5k, 1) + " dB");
 }
 
+void tremoloChecks()
+{
+    std::cout << "Bias tremolo: an oscillator on both power grids\n";
+    const double rate = 96000.0;
+    const auto pair = [rate] (const juce::String& extra, const std::vector<double>& x)
+    {
+        return runJson (R"([ { "type": "power", "tube": "EL34", "plate_v": 450, "bias_v": -45, "raa_ohms": 3400, "coupling_nf": 0, )"
+                            R"("tremolo_hz": 4, "tremolo_v": 5)" + extra + " } ]", x, rate);
+    };
+
+    // A small 1 kHz tone: its level where the oscillator is highest (bias -40 V) against lowest (-50 V). Small signal: the
+    // pair's gain is the two tubes' transconductance at that bias, so theory = gm (-40 V) / gm (-50 V).
+    const auto y = pair ("", sine (1000, 1.0, 1.0, rate));
+    const auto levelAt = [&y, rate] (double t)
+    {
+        const std::vector<double> part (y.begin() + (int) ((t - 0.0025) * rate), y.begin() + (int) ((t + 0.0025) * rate));
+        return tone (part, 1000, rate);
+    };
+    const auto gm = [] (double grid) { return amp::pentodeCurrent ("EL34", grid + 0.01, 450, 450) - amp::pentodeCurrent ("EL34", grid - 0.01, 450, 450); };
+    const double swing = 20 * std::log10 (levelAt (0.3125) / levelAt (0.4375)), theory = 20 * std::log10 (gm (-40) / gm (-50));
+
+    // Silence in: a matched pair cancels the oscillator; 10% mismatch lets some through (the thump of real ones).
+    const std::vector<double> silence ((size_t) rate, 0.0);
+    const auto rms = [rate] (const std::vector<double>& v)
+    {
+        double sum = 0;
+
+        for (size_t i = (size_t) (0.5 * rate); i < v.size(); ++i)
+            sum += v[i] * v[i];
+
+        return std::sqrt (sum / (double) (v.size() - (size_t) (0.5 * rate)));
+    };
+    const double matched = rms (pair ("", silence)), mismatched = rms (pair (R"(, "mismatch": 0.1)", silence));
+    check (std::abs (swing - theory) < 0.3 && matched < 1e-9 && mismatched > 1e-3,
+           "5 V at 4 Hz on an EL34 pair, a small 1 kHz tone: " + juce::String (swing, 2) + " dB between the hottest and coldest bias (theory "
+               + juce::String (theory, 2) + "); silence in: a matched pair " + juce::String (matched, 12) + " V rms out, 10% mismatch "
+               + juce::String (1000 * mismatched, 1) + " mV (the thump)");
+}
+
 // A slowly dying note (harmonics fall faster), like a plucked string: 0.3 V peak.
 std::vector<double> dyingNote (double freq, double seconds, double rate)
 {
@@ -791,6 +830,78 @@ void bodyChecks()
     const double answer = tone (held, 880, rate) / 0.1, theory = 0.01 / (1 - std::pow (10.0, -3.0 / (880 * 3.0)));
     check (std::abs (answer / theory - 1) < 0.03, "a held A5 into it: the glass answers " + juce::String (answer, 2) + " x the note ("
                                                       + juce::String (theory, 2) + ")");
+
+    // strike and listen: the mode shapes. A free bar's: +-2 at both ends, mean square 1, modes 1 and 2 orthogonal; a
+    // drum's: mean square 1 over the drum (numerically, 4000 steps).
+    {
+        const auto barModes = amp::Body::modePatterns ("bar", 40), drumModes = amp::Body::modePatterns ("membrane", 3);
+        double worst = 0, cross = 0;
+
+        for (size_t k = 0; k < 6; ++k)
+        {
+            double square = 0;
+
+            for (int i = 0; i < 4000; ++i)
+            {
+                const double x = (i + 0.5) / 4000;
+                square += std::pow (amp::Body::shapeAt ("bar", barModes[k], x), 2) / 4000;
+
+                if (k == 0)
+                    cross += amp::Body::shapeAt ("bar", barModes[0], x) * amp::Body::shapeAt ("bar", barModes[1], x) / 4000;
+            }
+
+            worst = std::max ({ worst, std::abs (square - 1), std::abs (std::abs (amp::Body::shapeAt ("bar", barModes[k], 0)) - 2),
+                                std::abs (std::abs (amp::Body::shapeAt ("bar", barModes[k], 1)) - 2) });
+        }
+
+        double drumWorst = 0;
+
+        for (size_t k = 0; k < 5; ++k)
+        {
+            double square = 0;  // over the drum's area pi: the radial part x r dr, x 2 pi (m = 0) or pi (cos^2, m > 0)
+
+            for (int i = 0; i < 4000; ++i)
+            {
+                const double r = (i + 0.5) / 4000;
+                square += std::pow (amp::Body::shapeAt ("membrane", drumModes[k], r), 2) * r / 4000 * (drumModes[k].m == 0 ? 2.0 : 1.0);
+            }
+
+            drumWorst = std::max (drumWorst, std::abs (square - 1));
+        }
+
+        check (worst < 1e-3 && std::abs (cross) < 1e-3 && drumWorst < 1e-3,
+               "mode shapes: the bar's first 6 +-2 at both ends and mean square 1 (worst " + juce::String (worst, 6) + "), modes 1 and 2 orthogonal ("
+                   + juce::String (cross, 6) + "); the drum's first 5 mean square 1 (worst " + juce::String (drumWorst, 6) + ")");
+    }
+
+    // A click: each mode's level with spots against without (every mode equally). On a node it is gone.
+    {
+        const auto level = [&click, rate] (const juce::String& json, double hz)
+        {
+            auto y = runJson ("[ { \"type\": \"body\", " + json + " } ]", click, rate);
+            return tone (std::vector<double> (y.begin() + (int) (0.05 * rate), y.begin() + (int) (0.5 * rate)), hz, rate);
+        };
+        const auto change = [&level] (const juce::String& base, const juce::String& spots, double hz)
+        {
+            return 20 * std::log10 (level (base + ", " + spots, hz) / level (base, hz));
+        };
+        const juce::String bar = R"("object": "bar", "note": "C6")",
+                           glass = R"("object": "glass", "note": "A5")";
+        const double barMiddle2 = change (bar, R"("strike": 0.5, "listen": 0.1)", 1046.5 * 2.7565);
+        const double barMiddle1 = change (bar, R"("strike": 0.5, "listen": 0.1)", 1046.5);
+        const double barNode1 = change (bar, R"("strike": 0.2242, "listen": 0.1)", 1046.5);
+        // (The drum's modes lie close together, so a level at one picks up its neighbours: its weight is checked instead.)
+        const auto drumModes = amp::Body::modePatterns ("membrane", 3);
+        const double drumCentre = amp::Body::spotWeight ("membrane", drumModes[1], 0.0, 0.5), drumRound = amp::Body::spotWeight ("membrane", drumModes[0], 0.0, 0.5);
+        const double glassQuarter3 = change (glass, R"("strike": 0, "listen": 0.25)", 880 * 2.8284);
+        const double glassQuarter2 = change (glass, R"("strike": 0, "listen": 0.25)", 880);
+        check (barMiddle2 < -60 && barMiddle1 > -20 && barNode1 < -40 && drumCentre == 0 && drumModes[1].m == 1 && drumRound != 0 && glassQuarter3 < -60 && std::abs (glassQuarter2) < 0.1,
+               "spots (dB against every mode equally): a bar struck in its middle: mode 2 " + juce::String (juce::roundToInt (barMiddle2)) + ", mode 1 "
+                   + juce::String (barMiddle1, 1) + "; struck at 0.2242 (mode 1's node) mode 1 " + juce::String (juce::roundToInt (barNode1))
+                   + "; a drum struck in its centre: the first off-centre mode's weight " + juce::String (drumCentre) + " (the round one's " + juce::String (drumRound, 2) + ")"
+                   + "; a glass heard a quarter turn away: n = 3 " + juce::String (juce::roundToInt (glassQuarter3)) + ", n = 2 " + juce::String (glassQuarter2, 2)
+                   + " (turned over)");
+    }
 }
 
 void stringsChecks()
@@ -2360,6 +2471,7 @@ int main (int argc, char* argv[])
             preampSupplyChecks();
             transformerChecks();
             speakerChecks();
+            tremoloChecks();
             biasShiftChecks();
             linearTwinChecks();
             stringsChecks();

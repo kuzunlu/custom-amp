@@ -310,6 +310,16 @@
           "label": "Speaker treble rise", "type": "number", "unit": "Hz", "min": 300, "max": 10000, "default": 1500, "scale": "log",
           "short": "Where the voice coil's inductance starts lifting the speaker's impedance in the highs. Lower = more treble.",
           "tooltip": "The voice coil is also an inductor: at this frequency its reactance equals the coil's resistance (0.8 x nominal), and above it the impedance rises 6 dB per octave. A real speaker rises a little slower than a pure inductor (its magnet's eddy currents), so above about 5 kHz this rises a little too much; the cab cuts there anyway. Only with Speaker resonance above 0."
+        },
+        "tremolo_hz": {
+          "label": "Tremolo speed", "type": "number", "unit": "Hz", "min": 0, "max": 12, "default": 0,
+          "short": "Bias tremolo: how fast the power tubes' bias swings up and down. 0 = off.",
+          "tooltip": "Many old amps make their tremolo this way: a slow oscillator adds the same voltage to both power tubes' grids. The two tubes cancel the oscillator itself (with matched tubes you do not hear it; with Mismatch you hear a soft thump at the tremolo speed, as on real amps), but a tube's gain follows its bias, so the sound pulses. It is not a plain volume knob going up and down: the crossover distortion and the current the tubes take (and so the sag) pulse with it, and a hard-played amp pulses less (clipping flattens it). Values from 0 to 0.5 Hz are not allowed (0 = off)."
+        },
+        "tremolo_v": {
+          "label": "Tremolo depth", "type": "number", "unit": "V", "min": 0, "max": 30, "default": 10,
+          "short": "How many volts the tremolo swings the bias up and down. More = a deeper pulse.",
+          "tooltip": "The oscillator's peak voltage at the power tubes' grids. Measured on an EL34 pair at -45 V bias: 5 V gives a 7.4 dB pulse on quiet playing. Near the bias voltage itself the tubes cut off at the bottom of each swing (a choppy tremolo). Only with Tremolo speed above 0."
         }
       }
     },
@@ -977,7 +987,7 @@
     "body": {
       "label": "Body (glass, bar, drum head, plate, bell)",
       "short": "Your playing shakes a solid object, and it rings along: a wine glass, a bar, a drum head, a metal plate, a bell.",
-      "tooltip": "Every object rings at a set of its own frequencies (its modes). A string's modes are whole multiples of its note, so it sounds like one note; a glass, a bar or a drum head has modes at odd, uneven distances, which is why they sound glassy, metallic or like a drum. Here your playing shakes the object and you hear its modes ring along: notes near a mode make it ring loudly, the others only a little. The frequencies come from the physics of each shape (a ring, a free bar, a round membrane, a plate); the bell's are the ones bell founders tune. Simplified: every mode is shaken and heard equally (a real spot favours some). Before the amp it is like a body on your guitar; after the amp, like an object next to the speaker.",
+      "tooltip": "Every object rings at a set of its own frequencies (its modes). A string's modes are whole multiples of its note, so it sounds like one note; a glass, a bar or a drum head has modes at odd, uneven distances, which is why they sound glassy, metallic or like a drum. Here your playing shakes the object and you hear its modes ring along: notes near a mode make it ring loudly, the others only a little. The frequencies come from the physics of each shape (a ring, a free bar, a round membrane, a plate); the bell's are the ones bell founders tune. Without Strike point and Listen point, every mode is shaken and heard equally (simplified); with them, each spot favours the modes that move there. Before the amp it is like a body on your guitar; after the amp, like an object next to the speaker.",
       "settings": {
         "object": {
           "label": "Object", "type": "choice", "default": "glass",
@@ -1015,6 +1025,16 @@
           "label": "Mix", "type": "number", "unit": "dB", "min": -60, "max": 12, "default": 0,
           "short": "How loud the object is next to your own sound.",
           "tooltip": "The object's sound is added to the sound that comes in, which passes unchanged."
+        },
+        "strike": {
+          "label": "Strike point", "type": "number", "unit": "", "min": 0, "max": 1, "default": null,
+          "short": "Where the object is shaken, from 0 to 1. Not set: every mode equally.",
+          "tooltip": "Every mode moves differently at each spot: where a mode stands still (its node), shaking does not make it ring. Bar: along it (0 = an end, 0.5 = the middle, where every second mode is silent; 0.224 = the lowest mode's node). Drum head: from the centre (0, only the round modes) to the edge (1). Plate: along its diagonal. Glass: around the rim, in turns (only the distance to Listen point counts). Not for the bell. Not set (and Listen point not set either): every mode is shaken and heard equally, as before. Only one of the two set: the other is the same spot."
+        },
+        "listen": {
+          "label": "Listen point", "type": "number", "unit": "", "min": 0, "max": 1, "default": null,
+          "short": "Where the object is heard (like a contact microphone), from 0 to 1. Not set: the strike point.",
+          "tooltip": "Like Strike point, but where the sound is picked up: a mode that stands still there is not heard. Glass: a quarter turn (0.25) from the strike point hears no n = 3 mode and the n = 2 one turned over. Each mode's level is its shape at the strike point times its shape at the listen point."
         }
       }
     }

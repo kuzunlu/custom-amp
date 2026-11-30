@@ -163,6 +163,16 @@ commit. (Checked: a 0.1 dB change of brit_800's master shows as -43 dB, so it fa
   uses it yet (their sound is unchanged). On the riff (auto level, so only the balance): brit_top_boost low +0.8 / mid
   -1.8 / high -1.0 dB, brit_800 +0.9 / -1.9 / -2.1 (both play the power tubes into clipping, where the supply sets the
   voltage, so far less than the small-signal +11 dB). CPU: brit_800 9.7 -> 10.5%, brit_top_boost the same.
+  **Bias tremolo** (`tremolo_hz` > 0, `tremolo_v` peak volts, 2026-11-30): a sine added to BOTH grids (`trem`, with sa
+  and sb in shape/difference and in the grid-current shift; `nextTremolo` per sample: in process, or in beginSample inside a
+  loop). The pair cancels it (common mode) but the gain follows the bias, so the sound pulses; crossover, current draw and
+  sag pulse with it. Off = bit-identical (every reference -300 dB). `maxSlope` takes the steepest of the pair at bias +-
+  tremolo_v and +-half (`unlimited (x, common)`). Checked (EngineTest): EL34 pair, -45 V, 5 V at 4 Hz, a small 1 kHz tone:
+  7.38 dB between the hottest and coldest bias (theory gm (-40) / gm (-50) from the tube model: 7.39); silence in: a matched
+  pair 0 V out, 10% mismatch 77.9 mV (the thump real ones have). `tests/presets/bias_tremolo.json` (us_blackface_clean, 5 Hz,
+  10 V) has a reference recording. Measured on a held A2 through that preset, pulse per cycle (2.0 dB without tremolo: the
+  note's own fade): 10 V 4.0 dB, its feedback loop off 7.9; 20 V 8.7 / 15.6: negative feedback evens out gain changes, so
+  it roughly halves the depth in dB. No built-in preset uses it.
 - **Bias shift** (in gain): `g = drive*x/h + bias`; the curve gets `g + s`. When `g + s > 1` (past the top of
   the curve; really `g + s > top`), `s` drops by `bias_shift * attack * (g + s - 1)`; every sample it also drifts back to 0 with the
   release time. `s` is worked out per sample, in `process` and in the loop's `peek`/`commitTried`.
@@ -408,7 +418,17 @@ commit. (Checked: a 0.1 dB change of brit_800's master shows as -43 dB, so it fa
   squared), membrane = Bessel zeros (std::cyl_bessel_j, bisection), plate = simply supported, sides 1 : sqrt 2,
   (m^2 + 2 n^2) / 3; bell = NOT derived: a tuned church bell's partials (1, 2, 2.4, 3, 4, 5, 5.33, 6, 8 x the hum, from
   Rossing). T60 = decay_s x (lowest / f)^high_damping. Each mode's peak = coupling / (1 - g) (g = kept per period, the
-  same meaning as the strings block). NOT physics: every mode driven and heard equally (no drive/pickup point).
+  same meaning as the strings block). Without `strike`/`listen` every mode is driven and heard equally (NOT physics).
+  **Spots** (2026-11-30): `strike` and `listen` (0-1, default null; one set = the other the same spot) weight each mode by
+  its shape at both (`Body::modePatterns` keeps each mode's numbers, `shapeAt`, `spotWeight`; mean square 1 over the
+  object, so an average spot is about as loud as before). Bar: the free bar's mode cosh + cos - s (sinh + sin), written
+  with e^-b so high modes do not cancel; membrane: J_m (j r) at angle 0 (the cos one of each pair), r from the centre;
+  plate: 2 sin (m pi p) sin (n pi p) on the diagonal; glass: cos (2 pi n (listen - strike)) (a ring's modes are pairs, so
+  only the distance counts); bell: refused. Checked (EngineTest): the bar's first 6 +-2 at both ends, mean square 1 within
+  1e-6, modes 1 and 2 orthogonal; the drum's first 5 mean square 1; a click (dB against every mode equally): a bar struck
+  in its middle mode 2 -61, mode 1 +2.3; at 0.2242 (mode 1's node) mode 1 -66; a drum's centre: the first off-centre
+  mode's weight exactly 0 (measured levels there pick up the close neighbours); a glass heard a quarter turn away n = 3
+  -66, n = 2 0.00 (turned over). `tests/presets/body_spots.json` (the metal bar at 0.5, heard at 0.1) has a reference.
   Checked (EngineTest): the patterns against published numbers within 1e-4 (bar 2.7565 5.4039 8.9330, membrane 1.5934
   2.1355 2.2954 2.6531, glass 2.8284 5.4233 8.7706); a click into a glass at A5 rings at 880.0 / 2489.0 Hz, falls 20.0 dB
   per s (-20) and 57.1 (-56.6) for the second mode; a held A5 answers 3.83 x (theory 3.83). Presets (effects, auto level

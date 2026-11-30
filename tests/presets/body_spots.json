@@ -1,0 +1,17 @@
+{
+  "name": "Test: body spots (metal bar struck in its middle)",
+  "notes": "effect_glockenspiel_bar struck at 0.5 and heard at 0.1. Only for the reference recording.",
+  "auto_level": false,
+  "chain": [
+    {
+      "type": "body",
+      "id": "body",
+      "object": "bar",
+      "note": "C6",
+      "decay_s": 2,
+      "coupling_db": -30,
+      "strike": 0.5,
+      "listen": 0.1
+    }
+  ]
+}

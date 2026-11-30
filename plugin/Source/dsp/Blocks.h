@@ -163,6 +163,7 @@ public:
 
 private:
     void nextShifts (double v) noexcept;
+    void nextTremolo() noexcept;  // the tremolo's voltage for this sample, and on to the next
     void setHeadroom (double fromSag) noexcept;
     void stepSupply (double draw) noexcept;
     double nextFlux (double y) const noexcept;
@@ -178,6 +179,7 @@ private:
     bool linear = false;
     double otDt = 0, otW = 0, otPerSat = 0, otLambda = 0;  // the output transformer: 1 / rate, 2 pi low_hz, 1 / flux at saturation, flux
     mutable double triedY = 0;                             // the pair's output in the last peek()
+    double tremStep = 0, tremV = 0, tremPhase = 0, trem = 0;  // bias tremolo: phase step, peak volts, phase, now
     bool speaker = false;  // speaker_hz > 0: the tubes drive a speaker's impedance, not a plain resistor
     Iir load;              // that impedance against the plain resistor (with the tubes' plate resistance across it)
     double shiftAmount = 0, shiftAttack = 0, shiftRelease = 0, sa = 0, sb = 0;

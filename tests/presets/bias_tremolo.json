@@ -1,0 +1,107 @@
+{
+  "name": "Test: bias tremolo (blackface style clean)",
+  "notes": "us_blackface_clean with a bias tremolo on its power block (5 Hz, 10 V). Only for the reference recording.",
+  "chain": [
+    {
+      "type": "gain",
+      "id": "v1a",
+      "curve": "triode",
+      "tube": "12AX7",
+      "plate_v": 250,
+      "plate_ohms": 100000.0,
+      "bias_v": -1.5,
+      "plate_volts": true
+    },
+    {
+      "type": "tonestack",
+      "id": "tone",
+      "style": "american",
+      "parts": {
+        "C1": 2.5e-10,
+        "C2": 1e-07,
+        "C3": 4.7e-08,
+        "R1": 250000.0,
+        "R2": 250000.0,
+        "R3": 6800.0,
+        "R4": 100000.0
+      },
+      "treble": 6,
+      "mid": 10,
+      "bass": 4,
+      "source_ohms": 38000
+    },
+    {
+      "type": "eq",
+      "id": "volume",
+      "level_db": -20
+    },
+    {
+      "type": "gain",
+      "id": "v2a",
+      "curve": "triode",
+      "tube": "12AX7",
+      "plate_v": 250,
+      "plate_ohms": 100000.0,
+      "bias_v": -1.5,
+      "plate_volts": true
+    },
+    {
+      "type": "eq",
+      "id": "reverb_mixer",
+      "level_db": -18
+    },
+    {
+      "type": "feedback",
+      "id": "nfb",
+      "amount": 0.06,
+      "chain": [
+        {
+          "type": "gain",
+          "id": "pi",
+          "curve": "triode",
+          "tube": "12AT7",
+          "plate_v": 330,
+          "plate_ohms": 82000.0,
+          "bias_v": -1.5,
+          "plate_volts": true,
+          "drive_db": -6
+        },
+        {
+          "type": "power",
+          "id": "pa",
+          "tube": "6L6GC",
+          "plate_v": 460,
+          "bias_v": -47,
+          "raa_ohms": 4200,
+          "supply_ohms": 170,
+          "supply_uf": 70,
+          "preamp_targets": [
+            "v1a",
+            "v2a",
+            "pi"
+          ],
+          "preamp_filter_ms": 100,
+          "transformer_sat_hz": 40,
+          "coupling_nf": 103.3,
+          "post": [
+            {
+              "kind": "highpass1",
+              "freq": 50
+            },
+            {
+              "kind": "lowpass",
+              "freq": 9000
+            }
+          ],
+          "bias_shift": 0.3,
+          "tremolo_hz": 5,
+          "tremolo_v": 10
+        }
+      ]
+    },
+    {
+      "type": "ir",
+      "file": "audio/fake_4x12.wav"
+    }
+  ]
+}
