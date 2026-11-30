@@ -1,0 +1,84 @@
+{
+  "name": "Instrument: clarinet (reed)",
+  "notes": "Your guitar blows a clarinet: pick hard for a bright, buzzing tone, softer for a pure, hollow one; very soft notes do not speak, and a fading note stops by itself when the breath runs out. Physics: a single reed on a cylindrical bore (the air through the reed by Bernoulli, the reed shut by the pressure, solved every sample; the bore closed at the reed and open at the bell, so mostly odd harmonics). Not physics: the pitch tracker (15-30 ms after the pick) and your level as the breath. Under about a third of the closing pressure it does not sound; from half, the reed beats (buzz).",
+  "panel": [
+    {
+      "label": "Breath",
+      "block": "reed",
+      "setting": "breath",
+      "range": [
+        0.3,
+        1.2
+      ]
+    },
+    {
+      "label": "Embouchure",
+      "block": "reed",
+      "setting": "embouchure",
+      "range": [
+        0.1,
+        0.8
+      ]
+    },
+    {
+      "label": "Attack",
+      "block": "reed",
+      "setting": "swell_s",
+      "range": [
+        0.005,
+        0.5
+      ]
+    },
+    {
+      "label": "Hold",
+      "block": "reed",
+      "setting": "release_s",
+      "range": [
+        0.2,
+        10
+      ]
+    },
+    {
+      "label": "Bell tone",
+      "block": "reed",
+      "setting": "bore_tone_hz",
+      "range": [
+        500,
+        6000
+      ]
+    },
+    {
+      "label": "Level",
+      "block": "tone",
+      "setting": "level_db",
+      "range": [
+        -40,
+        0
+      ]
+    }
+  ],
+  "chain": [
+    {
+      "type": "reed",
+      "id": "reed",
+      "breath": 0.6,
+      "embouchure": 0.3,
+      "swell_s": 0.04,
+      "release_s": 2.5
+    },
+    {
+      "type": "eq",
+      "id": "tone",
+      "bands": [
+        {
+          "kind": "highpass",
+          "freq": 80
+        },
+        {
+          "kind": "lowpass",
+          "freq": 9000
+        }
+      ]
+    }
+  ]
+}

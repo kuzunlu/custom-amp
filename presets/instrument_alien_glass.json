@@ -1,0 +1,92 @@
+{
+  "name": "Instrument: alien glass voice (glassy mouth + wine glass)",
+  "notes": "A vocal tract made almost all of glass (lips that let nearly nothing out) and tuned high, so its chime rings at E6; it closes from ee towards oo as you play harder (Follow backwards), and rings a wine glass tuned to E5. Physics: the vocal tract and the glass's modes. Not physics: the vowel following your level.",
+  "panel": [
+    {
+      "label": "Glass",
+      "block": "mouth",
+      "setting": "lip_reflection",
+      "range": [
+        0.9,
+        0.995
+      ]
+    },
+    {
+      "label": "Vowel",
+      "block": "mouth",
+      "setting": "vowel",
+      "range": [
+        0,
+        4
+      ]
+    },
+    {
+      "label": "Follow",
+      "block": "mouth",
+      "setting": "follow",
+      "range": [
+        -4,
+        4
+      ]
+    },
+    {
+      "label": "Wine glass",
+      "block": "glass",
+      "setting": "coupling_db",
+      "range": [
+        -60,
+        -10
+      ]
+    },
+    {
+      "label": "Glass ring",
+      "block": "glass",
+      "setting": "decay_s",
+      "range": [
+        0.5,
+        10
+      ]
+    },
+    {
+      "label": "Level",
+      "block": "tone",
+      "setting": "level_db",
+      "range": [
+        -40,
+        0
+      ]
+    }
+  ],
+  "chain": [
+    {
+      "type": "mouth",
+      "id": "mouth",
+      "tune": "E6",
+      "vowel": 4,
+      "follow": -3,
+      "lip_reflection": 0.985
+    },
+    {
+      "type": "body",
+      "id": "glass",
+      "object": "glass",
+      "note": "E5",
+      "decay_s": 4,
+      "coupling_db": -28
+    },
+    {
+      "type": "eq",
+      "id": "tone",
+      "bands": [
+        {
+          "kind": "highpass",
+          "freq": 80
+        },
+        {
+          "kind": "lowpass",
+          "freq": 14000
+        }
+      ]
+    }
+  ]
+}

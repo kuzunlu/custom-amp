@@ -1,0 +1,91 @@
+{
+  "name": "Instrument: bowed bell (bow + bell)",
+  "notes": "Your guitar bows a string, and the bowed string shakes a church bell tuned to C4: notes on the bell's partials (C, its octaves, E flat, G) make it bloom and ring on after you stop. Physics: the bowed string and the bell's modes (the partials bell founders tune to). Not physics: the pitch tracker. Bell note sets the bell's key; Bell ring how long it rings.",
+  "panel": [
+    {
+      "label": "Bow force",
+      "block": "bow",
+      "setting": "bow_force_n",
+      "range": [
+        0.3,
+        3
+      ]
+    },
+    {
+      "label": "Attack",
+      "block": "bow",
+      "setting": "swell_s",
+      "range": [
+        0.005,
+        1
+      ]
+    },
+    {
+      "label": "Hold",
+      "block": "bow",
+      "setting": "release_s",
+      "range": [
+        0.2,
+        10
+      ]
+    },
+    {
+      "label": "Bell ring",
+      "block": "bell",
+      "setting": "decay_s",
+      "range": [
+        0.5,
+        20
+      ]
+    },
+    {
+      "label": "Bell amount",
+      "block": "bell",
+      "setting": "coupling_db",
+      "range": [
+        -60,
+        -10
+      ]
+    },
+    {
+      "label": "Level",
+      "block": "tone",
+      "setting": "level_db",
+      "range": [
+        -40,
+        0
+      ]
+    }
+  ],
+  "chain": [
+    {
+      "type": "bow",
+      "id": "bow",
+      "bow_force_n": 1.0,
+      "swell_s": 0.3,
+      "release_s": 4
+    },
+    {
+      "type": "body",
+      "id": "bell",
+      "object": "bell",
+      "note": "C4",
+      "decay_s": 8,
+      "coupling_db": -22
+    },
+    {
+      "type": "eq",
+      "id": "tone",
+      "bands": [
+        {
+          "kind": "highpass",
+          "freq": 60
+        },
+        {
+          "kind": "lowpass",
+          "freq": 10000
+        }
+      ]
+    }
+  ]
+}

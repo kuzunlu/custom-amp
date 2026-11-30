@@ -1,0 +1,106 @@
+{
+  "name": "Instrument: honking reed (reed + drive)",
+  "notes": "A wide-open, bright reed blown hard, through a driven gain stage and a mid boost: a honking, gritty, sax-like lead (a cylinder, not a sax's cone, so still the clarinet's odd harmonics underneath). Physics: a single reed on a cylindrical bore (the air through the reed by Bernoulli, the reed shut by the pressure, solved every sample; the bore closed at the reed and open at the bell, so mostly odd harmonics). Not physics: the pitch tracker (15-30 ms after the pick) and your level as the breath. Under about a third of the closing pressure it does not sound; from half, the reed beats (buzz).",
+  "panel": [
+    {
+      "label": "Breath",
+      "block": "reed",
+      "setting": "breath",
+      "range": [
+        0.3,
+        1.2
+      ]
+    },
+    {
+      "label": "Embouchure",
+      "block": "reed",
+      "setting": "embouchure",
+      "range": [
+        0.1,
+        0.8
+      ]
+    },
+    {
+      "label": "Attack",
+      "block": "reed",
+      "setting": "swell_s",
+      "range": [
+        0.005,
+        0.5
+      ]
+    },
+    {
+      "label": "Hold",
+      "block": "reed",
+      "setting": "release_s",
+      "range": [
+        0.2,
+        10
+      ]
+    },
+    {
+      "label": "Bell tone",
+      "block": "reed",
+      "setting": "bore_tone_hz",
+      "range": [
+        500,
+        6000
+      ]
+    },
+    {
+      "label": "Drive",
+      "block": "drive",
+      "setting": "drive_db",
+      "range": [
+        0,
+        30
+      ]
+    },
+    {
+      "label": "Level",
+      "block": "tone",
+      "setting": "level_db",
+      "range": [
+        -40,
+        0
+      ]
+    }
+  ],
+  "chain": [
+    {
+      "type": "reed",
+      "id": "reed",
+      "breath": 0.85,
+      "embouchure": 0.55,
+      "bore_tone_hz": 3000,
+      "swell_s": 0.02,
+      "release_s": 2
+    },
+    {
+      "type": "gain",
+      "id": "drive",
+      "curve": "soft",
+      "drive_db": 14
+    },
+    {
+      "type": "eq",
+      "id": "tone",
+      "bands": [
+        {
+          "kind": "highpass",
+          "freq": 100
+        },
+        {
+          "kind": "peak",
+          "freq": 1200,
+          "gain_db": 5,
+          "q": 0.8
+        },
+        {
+          "kind": "lowpass",
+          "freq": 8000
+        }
+      ]
+    }
+  ]
+}

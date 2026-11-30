@@ -4,6 +4,7 @@
 #include "Restring.h"
 #include "Strings.h"
 #include "Body.h"
+#include "Reed.h"
 
 #include "Circuit.h"
 
@@ -1254,11 +1255,12 @@ Chain buildChain (const juce::Array<juce::var>& cfgs, const BuildContext& ctx)
         else if (kind == "bow")       block = std::make_unique<Bow> (cfg, ctx);
         else if (kind == "mouth")     block = std::make_unique<Mouth> (cfg, ctx);
         else if (kind == "body")      block = std::make_unique<Body> (cfg, ctx);
+        else if (kind == "reed")      block = std::make_unique<Reed> (cfg, ctx);
         else if (kind == "room")
             throw PresetError ("room: it must be the last block of the main chain (after the cab)");
         else
             throw PresetError ("block " + juce::String (i) + ": unknown type '" + kind
-                               + "'. Use one of: eq, tonestack, gain, power, sag, feedback, split, gate, ir, room, strings, restring, bow, mouth, body");
+                               + "'. Use one of: eq, tonestack, gain, power, sag, feedback, split, gate, ir, room, strings, restring, bow, mouth, body, reed");
 
         blocks.push_back (std::move (block));
     }

@@ -1,0 +1,89 @@
+{
+  "name": "Instrument: throat-singing bass (string + overtone mouth)",
+  "notes": "Your guitar restrung an octave down, a little driven, through an overtone singer's mouth: a deep drone with a whistle on top that climbs to higher harmonics as you dig in (Follow). Physics: the string, a soft clipping stage, the vocal tract with its narrow overtone resonance. Not physics: the pitch tracker, the whistle following your level.",
+  "panel": [
+    {
+      "label": "Drive",
+      "block": "drive",
+      "setting": "drive_db",
+      "range": [
+        0,
+        30
+      ]
+    },
+    {
+      "label": "Sustain",
+      "block": "string",
+      "setting": "sustain_s",
+      "range": [
+        0.5,
+        20
+      ]
+    },
+    {
+      "label": "Whistle",
+      "block": "mouth",
+      "setting": "vowel",
+      "range": [
+        0,
+        4
+      ]
+    },
+    {
+      "label": "Follow",
+      "block": "mouth",
+      "setting": "follow",
+      "range": [
+        -4,
+        4
+      ]
+    },
+    {
+      "label": "Level",
+      "block": "tone",
+      "setting": "level_db",
+      "range": [
+        -40,
+        0
+      ]
+    }
+  ],
+  "chain": [
+    {
+      "type": "restring",
+      "id": "string",
+      "transpose": -12,
+      "sustain_s": 6
+    },
+    {
+      "type": "gain",
+      "id": "drive",
+      "curve": "soft",
+      "drive_db": 12
+    },
+    {
+      "type": "mouth",
+      "id": "mouth",
+      "shapes": "overtone",
+      "vowel": 0,
+      "follow": 3,
+      "follow_ms": 150,
+      "lip_reflection": 0.97,
+      "lip_radiation_hz": 2500
+    },
+    {
+      "type": "eq",
+      "id": "tone",
+      "bands": [
+        {
+          "kind": "highpass",
+          "freq": 40
+        },
+        {
+          "kind": "lowpass",
+          "freq": 9000
+        }
+      ]
+    }
+  ]
+}

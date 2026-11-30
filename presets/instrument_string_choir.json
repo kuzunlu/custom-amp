@@ -1,0 +1,91 @@
+{
+  "name": "Instrument: string choir (strings + mouth)",
+  "notes": "Six sympathetic strings (a guitar's open strings) ring with what you play, and their halo is sung through a vocal tract between oh and ah: a choir pad that answers the notes you play. Physics: the sympathetic strings and the vocal tract. Not physics: the vowel following your level. Change Tuning (in the chain editor) to a chord in your key.",
+  "panel": [
+    {
+      "label": "Strings",
+      "block": "strings",
+      "setting": "coupling_db",
+      "range": [
+        -50,
+        -10
+      ]
+    },
+    {
+      "label": "Sustain",
+      "block": "strings",
+      "setting": "sustain_s",
+      "range": [
+        0.5,
+        20
+      ]
+    },
+    {
+      "label": "Halo",
+      "block": "strings",
+      "setting": "mix_db",
+      "range": [
+        -30,
+        6
+      ]
+    },
+    {
+      "label": "Vowel",
+      "block": "mouth",
+      "setting": "vowel",
+      "range": [
+        0,
+        4
+      ]
+    },
+    {
+      "label": "Follow",
+      "block": "mouth",
+      "setting": "follow",
+      "range": [
+        -4,
+        4
+      ]
+    },
+    {
+      "label": "Level",
+      "block": "tone",
+      "setting": "level_db",
+      "range": [
+        -40,
+        0
+      ]
+    }
+  ],
+  "chain": [
+    {
+      "type": "strings",
+      "id": "strings",
+      "sustain_s": 8,
+      "coupling_db": -24,
+      "mix_db": 0
+    },
+    {
+      "type": "mouth",
+      "id": "mouth",
+      "vowel": 1.5,
+      "follow": 1,
+      "follow_ms": 300,
+      "lip_reflection": 0.95
+    },
+    {
+      "type": "eq",
+      "id": "tone",
+      "bands": [
+        {
+          "kind": "highpass",
+          "freq": 60
+        },
+        {
+          "kind": "lowpass",
+          "freq": 9000
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,100 @@
+{
+  "name": "Instrument: singing cello (bow + mouth)",
+  "notes": "Your guitar bows a string an octave down, and the bowed string sings through a vocal tract: soft playing says oo, harder opens it towards ah (Follow). Physics: the bowed string (stick and slip) and the vocal tract (a Kelly-Lochbaum tube). Not physics: the pitch tracker, and the vowel following your level. Try Vowel and Follow; Glass brings in the mouth's chime.",
+  "panel": [
+    {
+      "label": "Bow force",
+      "block": "bow",
+      "setting": "bow_force_n",
+      "range": [
+        0.3,
+        3
+      ]
+    },
+    {
+      "label": "Attack",
+      "block": "bow",
+      "setting": "swell_s",
+      "range": [
+        0.005,
+        1
+      ]
+    },
+    {
+      "label": "Hold",
+      "block": "bow",
+      "setting": "release_s",
+      "range": [
+        0.2,
+        10
+      ]
+    },
+    {
+      "label": "Vowel",
+      "block": "mouth",
+      "setting": "vowel",
+      "range": [
+        0,
+        4
+      ]
+    },
+    {
+      "label": "Follow",
+      "block": "mouth",
+      "setting": "follow",
+      "range": [
+        -4,
+        4
+      ]
+    },
+    {
+      "label": "Glass",
+      "block": "mouth",
+      "setting": "lip_reflection",
+      "range": [
+        0.8,
+        0.99
+      ]
+    },
+    {
+      "label": "Level",
+      "block": "tone",
+      "setting": "level_db",
+      "range": [
+        -40,
+        0
+      ]
+    }
+  ],
+  "chain": [
+    {
+      "type": "bow",
+      "id": "bow",
+      "transpose": -12,
+      "bow_force_n": 1.2,
+      "swell_s": 0.08,
+      "release_s": 3
+    },
+    {
+      "type": "mouth",
+      "id": "mouth",
+      "vowel": 0,
+      "follow": 2,
+      "follow_ms": 200
+    },
+    {
+      "type": "eq",
+      "id": "tone",
+      "bands": [
+        {
+          "kind": "highpass",
+          "freq": 50
+        },
+        {
+          "kind": "lowpass",
+          "freq": 9000
+        }
+      ]
+    }
+  ]
+}

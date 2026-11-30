@@ -13,6 +13,7 @@
 
 #include "../Source/dsp/Engine.h"
 #include "../Source/dsp/Body.h"
+#include "../Source/dsp/Reed.h"
 #include "../Source/dsp/Bow.h"
 #include "../Source/dsp/Mouth.h"
 #include "../Source/dsp/Strings.h"
@@ -1859,6 +1860,65 @@ void mouthStartCheck (const juce::File& root)
     check (jumps > 3, "with glide_ms 0 (the old jump) the burst is back: " + juce::String (20 * std::log10 (jumps), 1) + " dB");
 }
 
+// Reed: a held 110 Hz note at 0.5 V (so the breath is the `breath` setting) blows the clarinet. Theory (a lossless
+// cylinder, Kergomard): it starts to sound at 1/3 of the closing pressure and starts to beat (shut every cycle) at 1/2;
+// it sounds at the note, with mostly odd harmonics.
+void reedChecks()
+{
+    std::cout << "Reed (a clarinet: a single reed on a cylindrical bore)\n";
+    const double rate = 96000.0;
+    amp::BuildContext ctx;
+    ctx.rate = ctx.checkRate = rate;
+    struct Run { std::vector<double> y; double shut; };
+    const auto blowAt = [&] (double breath)
+    {
+        amp::Reed reed (amp::Cfg (juce::JSON::parse ("{ \"type\": \"reed\", \"breath\": " + juce::String (breath) + " }"), "reed"), ctx);
+        auto y = sine (110, 0.5, 2.0, rate);
+        reed.process (y.data(), (int) y.size());
+        return Run { std::vector<double> (y.begin() + (int) rate, y.end()), reed.samples > 0 ? (double) reed.shutSamples / (double) reed.samples : 0.0 };
+    };
+    const auto rms = [] (const std::vector<double>& v)
+    {
+        double sum = 0;
+
+        for (auto a : v)
+            sum += a * a;
+
+        return std::sqrt (sum / (double) v.size());
+    };
+
+    double sounds = 0, beats = 0;
+
+    for (int k = 25; k <= 70 && (sounds == 0 || beats == 0); ++k)
+    {
+        const auto run = blowAt (k / 100.0);
+
+        if (sounds == 0 && rms (run.y) > 1e-3)
+            sounds = k / 100.0;
+
+        if (beats == 0 && run.shut > 0)
+            beats = k / 100.0;
+    }
+
+    const auto played = blowAt (0.45);
+    double best = 0, at = 0;
+
+    for (double f = 100; f <= 120; f += 0.02)
+        if (const double a = tone (played.y, f, rate); a > best)
+        {
+            best = a;
+            at = f;
+        }
+
+    const double h2 = 20 * std::log10 (tone (played.y, 2 * at, rate) / best), h3 = 20 * std::log10 (tone (played.y, 3 * at, rate) / best);
+    const double h4 = 20 * std::log10 (tone (played.y, 4 * at, rate) / best), h5 = 20 * std::log10 (tone (played.y, 5 * at, rate) / best);
+    check (sounds > 0.33 && sounds < 0.45 && beats >= 0.5 && beats < 0.65 && std::abs (1200 * std::log2 (at / 110)) < 30 && h3 > h2 + 6 && h5 > h4 + 3,
+           "starts to sound at breath " + juce::String (sounds, 2) + " (lossless theory 1/3), to beat at " + juce::String (beats, 2)
+               + " (1/2); breath 0.45: it plays " + juce::String (at, 2) + " Hz (" + juce::String (1200 * std::log2 (at / 110), 1)
+               + " cents), harmonics 2-5 " + juce::String (juce::roundToInt (h2)) + " " + juce::String (juce::roundToInt (h3)) + " " + juce::String (juce::roundToInt (h4)) + " " + juce::String (juce::roundToInt (h5))
+               + " dB against the note (each odd one above its even neighbours; a lossless cylinder has no even ones)");
+}
+
 // A moving mouth must not burst: a 220 Hz sine (0.5) with follow from a reset (the shape glides from vowel 0 to the far
 // end in about 30 ms) against EVERY fixed shape 0-4 in 0.1 steps. Jumping to each new shape once per ms made a click each
 // time, and the lips' radiation (6 dB per octave) made them loud: overtone shapes +28.7 dB, vowels +9.4.
@@ -2447,6 +2507,12 @@ int main (int argc, char* argv[])
             return failures == 0 ? 0 : 1;
         }
 
+        if (args.size() >= 1 && args[0] == "reed")  // only the reed checks
+        {
+            reedChecks();
+            return failures == 0 ? 0 : 1;
+        }
+
         if (args.size() >= 1 && args[0] == "mouth")  // only the mouth checks
         {
             mouthChecks();
@@ -2480,6 +2546,7 @@ int main (int argc, char* argv[])
             mouthChecks();
             mouthStartCheck (root);
             mouthMovingCheck();
+            reedChecks();
             bodyChecks();
             roomChecks (root);
             settingsChecks (root);

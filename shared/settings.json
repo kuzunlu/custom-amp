@@ -83,7 +83,8 @@
           "restring": "Your playing plucks a virtual string with physics you choose: lower, stiffer, longer.",
           "bow": "Your playing bows a virtual string: long notes that swell and sing, like a cello.",
           "mouth": "A vocal tract: the sound goes through a mouth shaping vowels, like a talk box.",
-          "body": "Your playing shakes a solid object (a wine glass, a bar, a drum head, a plate, a bell) that rings along."
+          "body": "Your playing shakes a solid object (a wine glass, a bar, a drum head, a plate, a bell) that rings along.",
+          "reed": "Your playing blows a clarinet: a reed and a tube, with breath, buzz and squeaks."
         },
         "short": "What kind of block this is.",
         "tooltip": "Each block does one job. Combine them in any order to build any amp."
@@ -853,6 +854,58 @@
           "label": "Muted below", "type": "number", "unit": "dBV", "min": -100, "max": -20, "default": -60,
           "short": "Below this input level (0 dBV = 1 V) nothing counts as a note or a pick attack.",
           "tooltip": "The plugin can not see your hand. A pick attack is the level jumping to twice where it was (and above this level); a hand on the strings is the input falling to a tenth within about 10 ms: the string then dies in 50 ms. A note fading away slowly does not stop it."
+        }
+      }
+    },
+    "reed": {
+      "label": "Reed",
+      "short": "Your playing blows a clarinet: a reed and a tube, with real breath, buzz and overblowing squeaks.",
+      "tooltip": "Your level is the blowing pressure, your note sets the tube's length, a hand on the strings stops it. The reed and the air through it are solved every sample (Bernoulli: the air flows through the gap, and the pressure pushes the reed shut). Blow too softly and nothing sounds (a real clarinet needs about a third of the pressure that shuts the reed); a little more and a pure, hollow tone starts; from about half, the reed slaps shut every cycle and the tone buzzes. The tube is closed at the reed and open at the bell, so it rings mostly at odd harmonics: the clarinet's hollow sound. Not physics, standing in for you: a pitch tracker finds your note (about 15-30 ms after the pick). Put it first, before an amp or effects.",
+      "settings": {
+        "transpose": {
+          "label": "Transpose", "type": "number", "unit": "semitones", "min": -24, "max": 24, "default": 0,
+          "short": "How far the clarinet is tuned from the note you play (12 = an octave).",
+          "tooltip": "The tube is made as long as the note you play, then this many semitones lower or higher."
+        },
+        "breath": {
+          "label": "Breath", "type": "number", "unit": "", "min": 0, "max": 1.2, "default": 0.5,
+          "short": "How hard you blow when you play at full level (0.5 V), in units of the pressure that shuts the reed.",
+          "tooltip": "The blowing pressure follows your playing: this is the pressure at a full-level note. Under about 0.33 nothing sounds (theory for a tube with no losses: exactly 1/3; this one needs a little more). Around 0.4 a soft, pure tone. From 0.5 the reed beats (shuts once every cycle): a brighter, buzzing tone. Higher: loud and rough. As your note fades, the breath falls and the clarinet stops by itself when it drops under the threshold."
+        },
+        "embouchure": {
+          "label": "Embouchure", "type": "number", "unit": "", "min": 0.05, "max": 0.9, "default": 0.3,
+          "short": "How far the lips let the reed open: more = louder and brighter, easier to speak.",
+          "tooltip": "In the dimensionless reed model this is zeta: the reed's opening and the tube's width together. Clarinets play at about 0.2-0.4. Small: a thin, quiet tone. Large: a full, loud one."
+        },
+        "swell_s": {
+          "label": "Attack", "type": "number", "unit": "s", "min": 0.005, "max": 2, "default": 0.05, "scale": "log",
+          "short": "How fast the breath rises to your level.",
+          "tooltip": "The breath rises to your playing level in this time (to 63%). Short: a tongued, quick start. Long: a slow swell."
+        },
+        "release_s": {
+          "label": "Hold", "type": "number", "unit": "s", "min": 0.1, "max": 20, "default": 2, "scale": "log",
+          "short": "How long the breath holds after your note fades.",
+          "tooltip": "The breath falls no faster than this (to 37%). Long: one pick holds a long note, until the breath sinks under the threshold and it stops."
+        },
+        "bell_loss_db": {
+          "label": "Bore loss", "type": "number", "unit": "dB", "min": 0.1, "max": 6, "default": 1, "scale": "log",
+          "short": "How much the wave loses on each trip down the tube and back.",
+          "tooltip": "Losses at the walls and through the bell. More: it needs more breath to start and sounds softer; less: it starts easily and rings."
+        },
+        "bore_tone_hz": {
+          "label": "Bell tone", "type": "number", "unit": "Hz", "min": 300, "max": 8000, "default": 1500, "scale": "log",
+          "short": "Above this the bell lets the sound out instead of sending it back: darker or brighter.",
+          "tooltip": "A clarinet's tone holes and bell keep the low harmonics inside and let the highs out (about 1.5 kHz). Lower: darker, rounder. Higher: brighter, more buzzy."
+        },
+        "mix": {
+          "label": "Mix", "type": "number", "unit": "", "min": 0, "max": 1, "default": 1,
+          "short": "0 = your guitar only, 1 = the clarinet only.",
+          "tooltip": "Between the two, both play together."
+        },
+        "mute_db": {
+          "label": "Muted below", "type": "number", "unit": "dBV", "min": -90, "max": -30, "default": -60,
+          "short": "Below this level at the input, your strings count as stopped.",
+          "tooltip": "The same as the bow's: a fast drop or a level under this lifts the breath and damps the tube."
         }
       }
     },

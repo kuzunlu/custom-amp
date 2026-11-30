@@ -434,12 +434,33 @@ commit. (Checked: a 0.1 dB change of brit_800's master shows as -43 dB, so it fa
   per s (-20) and 57.1 (-56.6) for the second mode; a held A5 answers 3.83 x (theory 3.83). Presets (effects, auto level
   off, coupling -30: at the default -40 the object was 11 dB under the guitar): wine glass (A5), church bell (C4),
   drum head (A2), metal bar (C6). CPU 0.4% (1.8% for the drum head's many modes).
+- **Reed** (`Reed.h/.cpp`, 2026-11-30, the user: "very unique sounds like guitar synth"): the DI blows a clarinet. A single
+  reed on a cylindrical bore (McIntyre, Schumacher and Woodhouse 1983; Kergomard's dimensionless reed): pressures in
+  units of the reed's closing pressure; flow = zeta (1 - d) sqrt |d| sign d (d = blowing - mouthpiece pressure, 0 once
+  d >= 1: shut), zeta = `embouchure`; in the bore flow = outgoing - incoming wave, so every sample x - 2 back = flow
+  (blow - x) is SOLVED (`Reed::solve`: safe Newton inside [min (2 back, blow), 2 back + 0.385 zeta]; one answer for
+  zeta < 1). Bore: two delay lines like the bow's, the round trip half the note's period (quarter wave), the bell
+  reflection upside down with `bell_loss_db` per trip and the per-note 1-pole (`bore_tone_hz`). Out: the bell's air flow
+  (arriving - reflected) radiated as its rate of change (+6 dB/oct; the first version used the bell's PRESSURE, arriving +
+  reflected, whose lows nearly cancel: about 30 dB too little fundamental). The player (NOT physics, like the bow's):
+  pitch tracker, swell/release level, and the breath = `breath` x the level in dB between mute_db and 0.5 V (linear in
+  volts, a 0.13 V note blew 0.16 of 0.6: under the threshold, silent). Checked (EngineTest `reed`, 96 kHz, a held 110 Hz
+  at 0.5 V): starts to sound at breath 0.38 (lossless theory 1/3; losses raise it), to beat at 0.50 (theory 1/2); plays
+  109.88 Hz (-1.9 cents); harmonics 2-5 -18 -6 -21 -17 dB (odd above their even neighbours; a lossless cylinder has
+  none). A held A2 through the clarinet preset: harmonics falling (9th -36, 21st -74 dB). Like the bow, it waits through
+  chords (the one-note tracker): the test riff's opening chord is silent in both. CPU: the clarinet preset 3.8% at 8x.
 - **Instrument presets** (2026-11-26, `presets/instrument_*.json`, named "Instrument: ..." so they sort together): bass
   (restring -12, soft drive, eq), cello (bow -12, a GUESSED body eq: broad bumps, not a body model), bowed sitar drone
   (bow near the bridge + D drone strings), bell strings (restring +12, stretch 400 cents), talking guitar (the crunch
   amp WITHOUT its cab, as a talk box takes the amp's output, then mouth with follow 2 from oo). Each has its own panel
   and notes saying what is physics and what is a guess; each has a reference recording; PluginTest: -21.0 / -19.0 /
   -19.3 / -20.6 dBFS at the auto level.
+  **More instruments** (2026-11-30, from the existing blocks, demos 70-81 in out/examples): singing cello (bow -12 ->
+  mouth, oo to ah with follow 2), bowed bell (bow -> body bell C4), string choir (strings -> mouth oh/ah), gamelan guitar
+  (restring +12 stiff -> body bar C5 struck near its end), throat-singing bass (restring -12 -> soft drive -> overtone
+  mouth, follow 3), alien glass voice (mouth tuned E6, lip_reflection 0.985, follow -3 -> body glass E5). With the reed:
+  clarinet (breath 0.6), bass clarinet (-12, bell 900 Hz), honking reed (embouchure 0.55, bell 3 kHz -> soft drive 14 dB
+  -> mid peak). Each has a reference recording and its own panel.
 - **Effects without an amp** (2026-11-27, `presets/effect_*.json`, "Effect: ..."): strings, restring (octave down), bow,
   talk box (mouth, meant AFTER another amp: an eq gives back the 11 dB the tube took off a crunch amp's sound). The
   preset key `"auto_level": false` = no output gain at all (makeup 1, also over a kept level), so an effect leaves the

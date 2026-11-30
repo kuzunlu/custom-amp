@@ -947,7 +947,11 @@ int main (int argc, char* argv[])
                                                        { "effect_restring.json", 5 }, { "effect_bow.json", 6 }, { "effect_talk_box.json", 7 },
                                                        { "effect_wine_glass.json", 4 }, { "effect_church_bell.json", 4 },
                                                        { "effect_drum_head.json", 4 }, { "effect_glockenspiel_bar.json", 4 },
-                                                       { "effect_room_for_another_amp.json", 4 } };
+                                                       { "effect_room_for_another_amp.json", 4 }, { "instrument_singing_cello.json", 7 },
+                                                       { "instrument_bowed_bell.json", 6 }, { "instrument_string_choir.json", 6 },
+                                                       { "instrument_gamelan_guitar.json", 6 }, { "instrument_throat_bass.json", 5 },
+                                                       { "instrument_alien_glass.json", 6 }, { "instrument_clarinet.json", 6 },
+                                                       { "instrument_bass_clarinet.json", 6 }, { "instrument_honking_reed.json", 7 } };
         int right = 0;
 
         for (auto& [fileName, count] : knobCounts)

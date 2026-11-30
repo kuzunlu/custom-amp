@@ -1,0 +1,94 @@
+{
+  "name": "Instrument: gamelan guitar (stiff strings + metal bar)",
+  "notes": "Your guitar restrung an octave up as stiff strings (their harmonics pushed sharp, like a bell), shaking a free metal bar tuned to C5: notes near the bar's modes make it clang along. Physics: the stiff string and the bar's modes (Euler-Bernoulli). Not physics: the pitch tracker.",
+  "panel": [
+    {
+      "label": "Stiffness",
+      "block": "string",
+      "setting": "stretch_cents",
+      "range": [
+        0,
+        1200
+      ]
+    },
+    {
+      "label": "Sustain",
+      "block": "string",
+      "setting": "sustain_s",
+      "range": [
+        0.5,
+        20
+      ]
+    },
+    {
+      "label": "Bar amount",
+      "block": "bar",
+      "setting": "coupling_db",
+      "range": [
+        -60,
+        -10
+      ]
+    },
+    {
+      "label": "Bar ring",
+      "block": "bar",
+      "setting": "decay_s",
+      "range": [
+        0.3,
+        10
+      ]
+    },
+    {
+      "label": "Strike point",
+      "block": "bar",
+      "setting": "strike",
+      "range": [
+        0,
+        0.5
+      ]
+    },
+    {
+      "label": "Level",
+      "block": "tone",
+      "setting": "level_db",
+      "range": [
+        -40,
+        0
+      ]
+    }
+  ],
+  "chain": [
+    {
+      "type": "restring",
+      "id": "string",
+      "transpose": 12,
+      "stretch_cents": 250,
+      "sustain_s": 6,
+      "string_tone_hz": 6000
+    },
+    {
+      "type": "body",
+      "id": "bar",
+      "object": "bar",
+      "note": "C5",
+      "decay_s": 4,
+      "coupling_db": -26,
+      "strike": 0.1,
+      "listen": 0.05
+    },
+    {
+      "type": "eq",
+      "id": "tone",
+      "bands": [
+        {
+          "kind": "highpass",
+          "freq": 80
+        },
+        {
+          "kind": "lowpass",
+          "freq": 12000
+        }
+      ]
+    }
+  ]
+}
