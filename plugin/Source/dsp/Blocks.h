@@ -131,12 +131,19 @@ private:
         return s - shiftRelease * s;
     }
 
+    double nextCathode (double y) const noexcept
+    {
+        const double target = cathodePerOut * y;
+        return target + (cathode - target) * cathodeDecay;
+    }
+
     Curve curve;
     FilterList pre, post;
     double drive = 1, bias = 0, level = 1, offset = 0, top = 1;
-    mutable double triedG = 0;  // the grid value of the last peek(), for commitTried()
+    mutable double triedG = 0, triedY = 0;  // the grid value and output of the last peek(), for commitTried()
     double shiftAmount = 0, shiftAttack = 0, shiftRelease = 0, shift = 0;
     double h = 1.0, driveOverH = 1.0;
+    double cathode = 0, cathodeDecay = 0, cathodePerOut = 0;  // the bypass capacitor (cathode_uf): its swing in volts
     bool isTriode = false;
     TriodeInfo tubeInfo;
 };
@@ -174,6 +181,8 @@ private:
     double drive = 1, level = 1, offset = 0;
     mutable double triedU = 0, triedDraw = 0;  // the drive and current of the last peek(), for commitTried()
     double supplyOhms = 0, supplyUf = 47, supplyIdle = 450, supplyNoLoad = 450, supplyV = 450, supplyDecay = 0;
+    double mains = 1, rectK = 0, rectC = 0, rectStart = 0, supplyStep = 0, supplyStart = 450, settledDraw = 0;  // tube rectifier, mains
+    bool hasSupply = false;
     double preampCoeff = 0;
     double idleCurrent = 0, linSlope = 1;  // the pair at rest; the small-signal gain of the linear twin
     bool linear = false;

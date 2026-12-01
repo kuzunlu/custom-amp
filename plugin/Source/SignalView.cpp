@@ -39,7 +39,8 @@ void listBlocks (const juce::var& list, int indent, std::vector<SignalView::Trac
         t.isUnit = type == "sag" || (type == "gate" && block["apply_after"].toString().isNotEmpty());
         out.push_back (t);
 
-        if (type == "power" && (double) block.getProperty ("supply_ohms", 0.0) > 0)
+        if (type == "power" && ((double) block.getProperty ("supply_ohms", 0.0) > 0 || (double) block.getProperty ("rectifier_drop_v", 0.0) > 0
+                                || (double) block.getProperty ("mains", 1.0) != 1))
         {
             // Its supply voltage (supply_ohms), as a share of plate_v: a strip of its own under it.
             t.name = "   supply of " + (id.isNotEmpty() ? id : type);

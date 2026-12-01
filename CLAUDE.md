@@ -23,6 +23,7 @@ build\EngineTest_artefacts\Release\EngineTest.exe check .    # theory, settings.
 build\EngineTest_artefacts\Release\EngineTest.exe record .   # record the references again (ONLY after a change meant to change the sound)
 build\EngineTest_artefacts\Release\EngineTest.exe make-audio .   # audio/test_di.wav (10 s fake riff) + audio/fake_4x12.wav
 build\EngineTest_artefacts\Release\EngineTest.exe render presets/crunch.json audio/test_di.wav out/c.wav   # + CPU time
+build\EngineTest_artefacts\Release\EngineTest.exe levels presets/brit_800.json 110 0.5   # each block's highest/lowest output, B+
 build\PluginTest_artefacts\Release\PluginTest.exe           # plugin like a DAW: presets, file watching, state, editor
 check.bat                                                   # EVERY check: build, EngineTest check, PluginTest (~5 min)
 ```
@@ -80,6 +81,25 @@ commit. (Checked: a 0.1 dB change of brit_800's master shows as -43 dB, so it fa
   Each curve has a `top` (where the top starts clipping); bias shift starts there.
   `plate_volts: true` multiplies the output by the stage's real gain (output = plate swing in volts), so
   the next stage's `drive_db` is just the pot or divider between the tubes, as on a schematic.
+- **us_modern_high_gain REBUILT 2026-12-01** from a hand-traced schematic of the 2-channel rectifier head (red channel,
+  modern mode; github.com/HxCGuy/AmpDualRect, whose README and DualRect.h list every part; not the maker's own drawing),
+  every stage as its circuit: self-biased stages with the traced plate resistors and supplies (220k on V1A and V3A), the 39k
+  unbypassed cold clipper (V2B), V3A + its DC-coupled cathode follower solved together, the long-tailed pair, each grid's
+  source resistance from the trace (V2A 607k at gain 6, V2B 337k, V3A 295k, the pair 38k at master -28 dB) with the real grid
+  current, the coupling capacitors' bias shift worked out from their own R and C (bias_shift 1 everywhere, the attack = the
+  charging path's R C; V2A's 20 nF sees about 1/40 of its grid current through the pot: 500 ms), every tube stage inverted,
+  the bright gain pot as a circuit, the modern stack with presence, NO global feedback (the old preset had 0.025 with
+  presence in the loop: wrong for modern mode), the speaker load (the trace model's: 90 Hz, 4.25 x, Q 3.9, rise 2.3 kHz,
+  levelling off at 3.6 x), 4 x 6L6GC at 460 V / -51 V into 1900 ohm (our model idles them at 29 mA; the trace's 34 mA), 47 nF
+  into 220k + 36k, silicon 75 ohm / 110 uF. Panel: Gate, Gain (the pot), Bass, Middle, Treble, Presence, Master, Rectifier
+  (0-22 V). Its notes list what is from the trace, worked out, guessed and not modelled (the lit LDRs in series with the
+  bypass capacitors: the trace's 150 ohm is itself a guess, about 0.4-0.7 dB per stage; screen resistors and current).
+  At 0.5 V and 110 Hz: V3A + follower +116 / -152 V (the follower clamps V3A's rise; V3A alone reached +203), the pair +73 /
+  -70 V (one triode had +101 / -129). On the riff, against the old guessed preset (auto level, dB of the whole): lows 40-120
+  Hz -2.8 (was -13.1), 1.5-4 kHz -15.9 (-4.7), 4-10 kHz -23.8 (-16.3): far bassier, mostly the speaker bump with no feedback
+  (without the speaker load: lows -7.1); the old preset's 150 / 200 Hz "tight" high-passes were guesses the trace does not
+  have. The TIGHT mod (V1A 470 nF, coupling 2.2 nF) moves it little (lows -0.3, 1.5-4 kHz +1.9 dB). Demos 94-99 in
+  out/examples (old, rebuilt, tube rectifier, + spongy, gain 3, TIGHT).
 - **Amp-style presets** (`brit_plexi`, `brit_800`, `us_blackface_clean`, `us_modern_high_gain`,
   `us_hotrod_lead`, `german_high_gain`, `brit_top_boost`): signal in volts all the way (DI peak 0.5 V =
   a guitar), triode stages with `plate_volts`, phase inverter = one triode at -6 dB inside the feedback
@@ -155,14 +175,25 @@ commit. (Checked: a 0.1 dB change of brit_800's master shows as -43 dB, so it fa
   (looked up 2026-11-30: EL34 15k JJ/EHX, 6L6GC 22.5k Ei-RC/Bugera, EL84 38k Philips, 6V6GT 50k RCA, 6550 12k Tung-Sol;
   KT88 12k from Wikipedia's table only; first remembered 6V6GT 52k and 6550 15k: wrong). The sheets give more at higher
   plate voltages (6L6GC 33k at 350 V, 6550 27k at 450 V), and the presets run at 400-500 V, so the real effect is
-  likely a little stronger. Koren's model itself gives about 320k for an EL34 at 450 V (its atan knee is flat there). Not modelled: class AB (one tube alone sees half the load and only its own rp), the speaker's
-  semi-inductance (a real one rises slower than Le above about 5 kHz), the transformer's leakage. Checked (EngineTest, 192
+  likely a little stronger. Koren's model itself gives about 320k for an EL34 at 450 V (its atan knee is flat there). Not modelled: class AB (one tube alone sees half the load and only its own rp), the transformer's leakage. (The
+  coil's levelling off in the treble: `speaker_top`, see below.) Checked (EngineTest, 192
   kHz, EL34 pair, 100 Hz / peak 5 / Q 3 / rise 1500): small signal 2.60 11.01 -1.29 -0.79 8.69 dB at 50 100 400 1000
   5000 Hz (theory 2.60 11.01 -1.29 -0.79 8.67); with feedback (amount 1) 100 Hz against 1 kHz +11.8 -> +3.7 dB, 5 kHz
   +9.5 -> +4.0. `tests/presets/speaker_load.json` (brit_top_boost with it) has a reference recording. No built-in preset
   uses it yet (their sound is unchanged). On the riff (auto level, so only the balance): brit_top_boost low +0.8 / mid
   -1.8 / high -1.0 dB, brit_800 +0.9 / -1.9 / -2.1 (both play the power tubes into clipping, where the supply sets the
   voltage, so far less than the small-signal +11 dB). CPU: brit_800 9.7 -> 10.5%, brit_top_boost the same.
+  **Tube rectifier and mains** (2026-12-01): `rectifier_drop_v` (the drop at 100 mA; 0 = silicon) = Child's law, drop k
+  I^(2/3): the capacitor charges with the i that solves R i + k i^(2/3) = V0 - V (only one way; Newton on c = i^(1/3),
+  started at or below its upper bound sqrt (dv / k), so it can not run away: a first version started at 1e-3 and the first
+  sample jumped to 1.21 x plate_v), one explicit step per sample (the RC is milliseconds). plate_v stays the idle voltage
+  WITH SILICON, so the tube rectifier sits lower already at idle, like flipping the real switch. `mains` (0.5-1.2, Bold 1,
+  Spongy about 0.82 = 95 of 117 V from the maker's manual) scales the no-load voltage AND the bias (the bias supply is on
+  the same transformer). The supply starts settled (a fixed-point at build), and with either set the supply runs even
+  without supply_ohms. Off = bit-identical. Measured (the rebuilt preset, 110 Hz at 0.5 V; idle -> loud average): silicon
+  460 -> 428 V; 2 x 5U4G (22 V) 442 -> 379 V; spongy 378 -> 353; both 362 -> 311 V (the trace's model: about 370 / 325 V at
+  full drive); the power block's output peak 49.7 / 43.5 / 33.0 / 28.8 V. Its idle drop (18 V) is less than the trace's
+  30 V: the screens' and preamp's current are not drawn from this supply here. `EngineTest levels` prints the supply.
   **Bias tremolo** (`tremolo_hz` > 0, `tremolo_v` peak volts, 2026-11-30): a sine added to BOTH grids (`trem`, with sa
   and sb in shape/difference and in the grid-current shift; `nextTremolo` per sample: in process, or in beginSample inside a
   loop). The pair cancels it (common mode) but the gain follows the bias, so the sound pulses; crossover, current draw and
@@ -203,6 +234,58 @@ commit. (Checked: a 0.1 dB change of brit_800's master shows as -43 dB, so it fa
   A knob or taper the style does not have is an error. settings.json: `style.circuits`, `parts.names` per
   circuit, `styles` on mid/mid_taper; the inspector hides what the style lacks and a style change removes it.
   brit_top_boost uses it (treble 8, bass 3: the eq it replaced was brighter at 6/4).
+- **Cathode resistor, bypass capacitor, invert** (2026-12-01, for the rectifier-style rebuild; the user: "lean on the dual
+  rectifier tone"): triode `cathode_ohms` = self bias (the grid at 0 V; `bias_v` is then refused). Without `cathode_uf` the
+  resistor is IN the table (`makeCathodeCurve`: per grid voltage, halving on the current I with vk = I Rk, both tube
+  voltages falling with it), so the stage's gain and clipping are the degenerated ones; the table runs to plateV Rk / (Rp +
+  Rk) + 30 V, because the cathode follows the grid up (a 39k cold clipper conducts grid current only from 82 V). With
+  `cathode_uf`: the table is the fixed-bias tube at the self-bias point (supply minus the cathode voltage), and the
+  capacitor is a state in the gain block: vk moves towards K y per sample (one sample late, exact for y held) with time
+  constant Rk C, K = gain / lowGain - 1 (the exact unbypassed gain, so (mu + 1) not mu); the tube sees g + shift - vk, and
+  the coupling-cap bias shift sees g - vk. Loud playing charges it (colder for a moment). Off = bit-identical. `invert`
+  (any curve): level x -1. Real stages invert; the built-in presets made before do NOT (one stage alone sounds the same,
+  but in a chain of uneven stages it decides which half each clips: the rebuilt rectifier preset inverts every tube
+  stage, so the cold clipper clips the same half V2A flattens). Refused inside a feedback loop (the solver needs rising
+  blocks). Changing the older amp-style presets to invert would change their sound: not done, an open idea.
+  Checked (EngineTest): DC points against the hand-traced 2-channel rectifier head (V1A 220k/402 V/1.8k: 209.3 V, 1.58 V,
+  schematic 200 / 1.6; V2A 100k/406/1.8k 283.9 / 2.20 vs 280 / 2; V2B 100k/406/39k unbypassed 393.7 / 4.80 vs 384 / 5,
+  gain 2.2; V3A 220k/422/1.8k 219.3 / 1.66 vs 213 / 1.6; the trace's own circuit model got 209/1.6, 284/2.2, 394/4.8,
+  219/1.7); the same DC point with and without the capacitor; 1.8k + 1 uF small signal 5 Hz-5 kHz against A_hi (1 + s Rk
+  C) / (1 + F + s Rk C) within 0.015 dB; inverted = minus upright sample for sample; refused in a loop.
+- **A stage as its circuit** (2026-12-01, the user: "consider every schematic shared and knowledge we have... imitate the
+  real thing as much as you can"): `TriodeSpec` / `makeTriodeCurve (spec, info)`; with none of these set, the old table
+  (bit-identical). `source_ohms`: the grid driven through that resistance with a REAL 12AX7 grid current (Dempwolf and
+  Zoelzer, DAFx-11, Table 1, tube RSD-1: Ig = 6.177e-4 (ln (1 + e^(9.901 Vgk)) / 9.901)^1.314; their Ig0 left out, it is
+  there "due to stability reasons"; used for every triode, measured on 12AX7s only) instead of the 2% rule (through 470k
+  the two agree: 20 V past the top adds 34.8% vs 34.5%). `follower_ohms` (+ `follower_v`): a DC-coupled cathode follower
+  solved WITH the stage: the plate node (V3A's current + the follower's grid current) and the follower's cathode (its
+  current + grid current through its resistor); output = the follower's cathode. `tail_ohms` + `tail_rest_ohms` +
+  `other_plate_ohms` + `tap_ohms`: a long-tailed pair, both triodes sharing one current (cathodes K -> tail_ohms -> M ->
+  tail_rest_ohms -> ground, both grids return to M, the other grid AC-held tap_ohms above ground); output = half the plates'
+  difference; its `top` (where grid current starts) is solved, because the cathodes rise about half as much as the grid.
+  Solver: `solveRising` (Newton inside a bracket, halving as fall-back), currents in mA, every table point started from its
+  neighbour's answer (table built from 0 outwards). BUG found while checking: the table function kept references to lambdas
+  and variables of an if-block that had ended (dangling): the same input gave different outputs (c (0) = 2.1 instead of 0,
+  the pair's H2 3.7%). Now the warm-start state lives at function scope and everything else is captured by value. Checked
+  (EngineTest): pair (82k / 90k from 422 V, 470 + 14.7k, tap 4.7k) plates 286.2 V, tail 48.72 V (trace schematic 280 / 48,
+  its own model 286 / 48.7), gain 26.1 per side; 1 V at 1 kHz: H2 0.147% against 2.73% for one triode (symmetric pair, equal
+  plates and tap 0: 0.16%); V3A into a 100k follower: its cathode 220.2 V (schematic 216, the trace's model 220). Tables of
+  these stages take longer to build (the rebuilt preset about 0.55 s, cached after).
+  **Speaker treble limit** `speaker_top` (2026-12-01): the coil's inductance with the magnet's eddy-current loss across it
+  (Le s || Rle, Rle = speaker_top - 0.8): the impedance levels off at speaker_top x nominal. 0 = the old pure inductor
+  (bit-identical). Checked: 3.6 at 100 / 1k / 5k / 10k / 20k Hz: 11.01 -0.12 7.07 8.48 8.93 dB (theory the same within 0.01;
+  without the limit 20 kHz is +17.3).
+- **Tone stack styles `modern` and `bright_gain`** (2026-12-01): `modern` = circuit `fmv_presence`: fmv with the trace's
+  red-channel values (680p, 20n, 20n, 220k, 1M, 25k, 47k) plus the PRESENCE network from the treble wiper to ground (R5
+  22k, C4 3n, R6 25k x presence, linear, no taper setting): in modern mode the amp has no global feedback, so presence is in
+  the preamp. Presence 10 against 0: +0.6 / +3.0 / +3.8 dB at 1 / 3 / 6 kHz. Checked: with R5 = 1e15 it equals american
+  with 680p / 220k / 47k (-201 dB). `bright_gain` = circuit `volume` (one knob, `volume`, audio taper): NOT a tone stack, the
+  gain pot between V1A and V2A: coupling C1 20n, R1 2M2 to ground, the 1M pot R2 with the bright cap C2 1n across its top
+  half, the grid stopper R3 470k and V2A's input capacitance C3 125p (20p + Miller); `source_ohms` = V1A's output
+  resistance (58k). The bright boost (2 kHz over 100 Hz) falls with the knob: +16.2 / +13.9 / +9.6 / +3.8 / -2.2 dB at 2 /
+  4 / 6 / 8 / 10 (100 Hz at -34.8 ... -0.8 dB): an eq with a fixed shelf can not do that. settings.json: treble / bass and
+  their tapers got `styles` lists (bright_gain has neither); the settings check now plays a setting only some styles have
+  with the first of them when the default style lacks it.
 - **Split**: every path gets the same input; outputs are added (`sign * level` per path). Any block can go in
   a path. Every block has `children()`; `flatten()` walks into feedback loops and split paths, so sag
   targets and unique ids work everywhere. `buildChain` lives in `Blocks.cpp` (Split needs it).

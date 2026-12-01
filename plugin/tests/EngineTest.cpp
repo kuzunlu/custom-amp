@@ -18,6 +18,7 @@
 #include "../Source/dsp/Mouth.h"
 #include "../Source/dsp/Strings.h"
 
+#include <numeric>
 #include <juce_audio_formats/juce_audio_formats.h>
 
 #include <array>
@@ -199,6 +200,164 @@ void triodeChecks()
     const auto cold = runJson (R"([ { "type": "gain", "curve": "triode", "bias_v": -2.5 } ])", sine (220, 2.0, 1.0, rate), rate);
     const double coldH2 = harmonicPercent (cold, 220, 2, rate);
     check (std::abs (coldH2 - 24) < 4, "cold bias -2.5 V at 2 V: 2nd harmonic " + juce::String (coldH2, 1) + "% (about 24%)");
+}
+
+// A cathode resistor (self bias), with and without its bypass capacitor.
+void cathodeChecks()
+{
+    std::cout << "Triode with a cathode resistor (against a hand-traced 100 W rectifier head's DC voltages)\n";
+    struct Stage { const char* name; double supply, plate, cathode, wantPlate, wantCathode; bool bypassed; };
+    const Stage stages[] { { "V1A", 402, 220e3, 1.8e3, 200, 1.6, true }, { "V2A", 406, 100e3, 1.8e3, 280, 2.0, true },
+                           { "V2B (cold clipper)", 406, 100e3, 39e3, 384, 5.0, false }, { "V3A", 422, 220e3, 1.8e3, 213, 1.6, true } };
+
+    for (auto& s : stages)
+    {
+        amp::TriodeInfo info, other;
+        amp::makeTriodeCurve ("12AX7", s.supply, s.plate, -1.5, info, s.cathode, s.bypassed);
+        amp::makeTriodeCurve ("12AX7", s.supply, s.plate, -1.5, other, s.cathode, ! s.bypassed);
+        std::cout << "  " << s.name << ": plate " << juce::String (info.plateV, 1) << " V, cathode " << juce::String (info.cathodeV, 2)
+                  << " V, gain " << juce::String (info.gain, 1) << " (unbypassed " << juce::String (info.lowGain, 1) << "), grid current from "
+                  << juce::String (info.top, 2) << " V (schematic " << s.wantPlate << " / " << s.wantCathode << ")\n";
+        check (std::abs (info.plateV - other.plateV) < 1e-6 && std::abs (info.cathodeV - other.cathodeV) < 1e-9,
+               juce::String (s.name) + ": the same working point with and without the bypass capacitor");
+    }
+
+    // Small signal through a bypassed stage against A (s) = A_hi (1 + s Rk C) / (1 + F + s Rk C), F = A_hi / A_lo - 1.
+    const double rate = 96000.0;
+    amp::TriodeInfo info;
+    amp::makeTriodeCurve ("12AX7", 402, 220e3, -1.5, info, 1.8e3, true);
+    const double f = info.gain / info.lowGain - 1, tau = 1.8e3 * 1e-6;
+    double worst = 0.0;
+    juce::String line;
+
+    for (double hz : { 5.0, 20.0, 50.0, 88.0, 145.0, 300.0, 1000.0, 5000.0 })
+    {
+        const auto y = runJson (R"([ { "type": "gain", "curve": "triode", "plate_volts": true, "coupling_nf": 0, "plate_v": 402,
+                                       "plate_ohms": 220000, "cathode_ohms": 1800, "cathode_uf": 1 } ])", sine (hz, 1e-3, 2.0, rate), rate);
+        const std::complex<double> s (0, 2 * pi * hz * tau);
+        const double want = 20 * std::log10 (info.gain * std::abs ((1.0 + s) / (1.0 + f + s)));
+        const double got = 20 * std::log10 (tone (y, hz, rate) / 1e-3);
+        worst = std::max (worst, std::abs (got - want));
+        line << " " << juce::String (got, 2);
+    }
+
+    check (worst < 0.02, "1.8k + 1 uF (V1A), small signal, 5 Hz to 5 kHz:" + line + " dB, theory within " + juce::String (worst, 4) + " dB");
+}
+
+// Stages solved as circuits: grid current through the source resistance, a cathode follower, a long-tailed pair.
+void circuitStageChecks()
+{
+    std::cout << "Stages as circuits (grid current, cathode follower, long-tailed pair)\n";
+    amp::TriodeSpec pair;
+    pair.plateV = 422;
+    pair.plateOhms = 82e3;
+    pair.otherPlateOhms = 90e3;
+    pair.tailOhms = 470;
+    pair.tailRestOhms = 14.7e3;
+    pair.tapOhms = 4.7e3;
+    pair.sourceOhms = 38e3;
+    amp::TriodeInfo info;
+    amp::makeTriodeCurve (pair, info);
+    check (std::abs (info.plateV - 280) < 10 && std::abs (info.cathodeV - 48) < 2,
+           "long-tailed pair (82k / 90k from 422 V, 470 + 14.7k): plate " + juce::String (info.plateV, 1) + " V, tail " + juce::String (info.cathodeV, 2)
+               + " V, gain " + juce::String (info.gain, 1) + " per side (the traced schematic: 280 V, 48 V; its own circuit model 286 / 48.7)");
+
+    amp::TriodeSpec v3a;
+    v3a.plateV = 422;
+    v3a.plateOhms = 220e3;
+    v3a.cathodeOhms = 1800;
+    v3a.bypassed = true;
+    v3a.followerOhms = 100e3;
+    amp::makeTriodeCurve (v3a, info);
+    check (std::abs (info.followerV - 216) < 10, "V3A into a cathode follower (100k): its cathode at " + juce::String (info.followerV, 1)
+                                                     + " V (schematic 216, the trace's model 220), plate " + juce::String (info.plateV, 1) + " V");
+
+    // A pair against one triode with the same gain and a similar working point: the pair's two halves cancel most of
+    // the even harmonics.
+    const double rate = 96000.0;
+    const auto h2 = [rate] (const juce::String& stage, double volts)
+    {
+        const auto y = runJson ("[ " + stage + " ]", sine (1000, volts, 0.5, rate), rate);
+        return harmonicPercent (y, 1000, 2, rate);
+    };
+    const juce::String pairJson = R"({ "type": "gain", "curve": "triode", "plate_v": 422, "plate_ohms": 82000, "other_plate_ohms": 90000,
+                                       "tail_ohms": 470, "tail_rest_ohms": 14700, "tap_ohms": 4700, "coupling_nf": 0 })";
+    const juce::String oneJson = R"({ "type": "gain", "curve": "triode", "plate_v": 422, "plate_ohms": 86000, "bias_v": -1.55, "coupling_nf": 0 })";
+    const double pairH2 = h2 (pairJson, 1.0), oneH2 = h2 (oneJson, 1.0);
+    check (pairH2 < oneH2 / 10, "1 V at 1 kHz: 2nd harmonic of the pair " + juce::String (pairH2, 3) + "%, of one triode " + juce::String (oneH2, 3) + "%");
+
+    // Grid current through a 470k source: 20 V past the top, the grid itself rises only a fraction of a volt.
+    amp::TriodeSpec one;
+    one.sourceOhms = 470e3;
+    const auto c = amp::makeTriodeCurve (one, info);
+    const double atTop = c (info.top), past = c (info.top + 20);
+    const auto plain = amp::makeTriodeCurve ("12AX7", 300, 100e3, -1.5, info);
+    std::cout << "  12AX7 at -1.5 V driven through 470k: 20 V past the top adds " << juce::String (100 * (past / atTop - 1), 1)
+              << "% to the output (the simple 2% rule: " << juce::String (100 * (plain (info.top + 20) / plain (info.top) - 1), 1) << "%)\n";
+}
+
+// The parts added for the rectifier-style preset: invert, the modern tone stack, the bright gain pot.
+void rectifierPartsChecks()
+{
+    std::cout << "Invert, the modern tone stack and the bright gain pot\n";
+    const double rate = 96000.0;
+    const auto x = sine (220, 0.8, 0.2, rate);
+    const auto up = runJson (R"([ { "type": "gain", "curve": "triode", "plate_volts": true } ])", x, rate);
+    const auto down = runJson (R"([ { "type": "gain", "curve": "triode", "plate_volts": true, "invert": true } ])", x, rate);
+    double most = 0.0;
+
+    for (size_t i = 0; i < up.size(); ++i)
+        most = std::max (most, std::abs (up[i] + down[i]));
+
+    check (most == 0.0, "an inverted triode stage is exactly the upright one upside down");
+    juce::String why;
+
+    try { runJson (R"([ { "type": "feedback", "chain": [ { "type": "gain", "invert": true } ] } ])", x, rate); }
+    catch (const std::exception& e) { why = e.what(); }
+
+    check (why.contains ("can not invert"), "an inverting stage is refused inside a feedback loop");
+
+    // The modern stack with its presence branch cut off (R5 = 1e15 ohm) is the american circuit with the same parts.
+    std::vector<double> click (8192, 0.0);
+    click[0] = 1.0;
+    const auto cut = runJson (R"([ { "type": "tonestack", "style": "modern", "parts": { "R5": 1e15 } } ])", click, rate);
+    const auto plain = runJson (R"([ { "type": "tonestack", "style": "american", "parts": { "C1": 680e-12, "R1": 220e3, "R4": 47e3 } } ])", click, rate);
+    double diff = 0.0, peak = 0.0;
+
+    for (size_t i = 0; i < cut.size(); ++i)
+    {
+        diff = std::max (diff, std::abs (cut[i] - plain[i]));
+        peak = std::max (peak, std::abs (plain[i]));
+    }
+
+    check (diff / peak < 1e-6, "modern with its presence branch cut = the american circuit with 680p / 220k / 47k ("
+                                   + juce::String (juce::roundToInt (20 * std::log10 (diff / peak + 1e-300))) + " dB apart)");
+
+    const auto levelAt = [rate] (const juce::String& block, double hz)
+    {
+        return 20 * std::log10 (tone (runJson ("[ " + block + " ]", sine (hz, 1.0, 0.5, rate), rate), hz, rate));
+    };
+    juce::String presence;
+
+    for (double hz : { 1000.0, 3000.0, 6000.0 })
+        presence << " " << juce::String (levelAt (R"({ "type": "tonestack", "style": "modern", "presence": 10 })", hz)
+                                         - levelAt (R"({ "type": "tonestack", "style": "modern", "presence": 0 })", hz), 1);
+
+    std::cout << "  presence 10 against 0 at 1 / 3 / 6 kHz:" << presence << " dB\n";
+    juce::String bright;
+    double last = 1e9;
+    bool falls = true;
+
+    for (int volume : { 2, 4, 6, 8, 10 })
+    {
+        const auto block = R"({ "type": "tonestack", "style": "bright_gain", "source_ohms": 58000, "load_ohms": 1e9, "volume": )" + juce::String (volume) + " }";
+        const double low = levelAt (block, 100), boost = levelAt (block, 2000) - low;
+        bright << " " << volume << ": " << juce::String (low, 1) << " / " << (boost >= 0 ? "+" : "") << juce::String (boost, 1);
+        falls = falls && boost < last;
+        last = boost;
+    }
+
+    check (falls, "bright gain pot (level at 100 Hz / 2 kHz above it, dB):" + bright + ": the boost falls as the gain goes up");
 }
 
 void feedbackChecks()
@@ -422,6 +581,29 @@ void speakerChecks()
     }
 
     check (worst < 0.05, "no feedback, small signal at 50 100 400 1000 5000 Hz: " + measured + "dB (theory " + expected.trim() + ")");
+
+    // The coil's inductance with the eddy-current loss across it: z = Re + (Le s || Rle) + the cone, levelling off at 3.6.
+    const double rle = 3.6 - re;
+    const auto limited = [&] (double f)
+    {
+        const std::complex<double> s (0.0, 2 * pi * f);
+        const auto z = re + le * s * rle / (rle + le * s) + rm * (w0 / q) * s / (s * s + (w0 / q) * s + w0 * w0);
+        return db (std::abs (z * (k + 1) / (k + z)));
+    };
+    measured.clear();
+    expected.clear();
+    worst = 0.0;
+
+    for (double f : { 100.0, 1000.0, 5000.0, 10000.0, 20000.0 })
+    {
+        const double got = db (pair (speaker + R"(, "speaker_top": 3.6)", f, 0) / pair ({}, f, 0));
+        worst = std::max (worst, std::abs (got - limited (f)));
+        measured << juce::String (got, 2) << " ";
+        expected << juce::String (limited (f), 2) << " ";
+    }
+
+    check (worst < 0.05, "speaker_top 3.6, small signal at 100 1k 5k 10k 20k Hz: " + measured + "dB (theory " + expected.trim()
+                             + "; without the limit 20 kHz is " + juce::String (theory (20000), 2) + ")");
 
     // With negative feedback (the speaker inside the loop, as in a real amp) the bump and the treble rise shrink.
     const auto bump = [&] (double amount, double f) { return db (pair (speaker, f, amount) / pair ({}, f, amount)) - db (pair (speaker, 1000, amount) / pair ({}, 1000, amount)); };
@@ -2139,9 +2321,16 @@ void settingsChecks (const juce::File& root)
         // (settings that belong to one curve are checked with that curve).
         std::map<juce::String, std::vector<std::pair<juce::String, juce::var>>> groups { { {}, {} } };
 
+        // (and settings only some styles have, when the default style lacks them, with the first of those styles)
+        const auto defaultStyle = doc[type.toRawUTF8()]["settings"]["style"]["default"];
+
         for (auto& s : settings)
             if (! s.value["default"].isVoid() && s.value["type"] != "block-list" && ! required (type).hasProperty (s.name))
-                groups[s.value["curve"].toString()].push_back ({ s.name.toString(), s.value["default"] });
+            {
+                const auto* styles = s.value["styles"].getArray();
+                const bool otherStyle = styles != nullptr && ! styles->contains (defaultStyle);
+                groups[otherStyle ? "style " + (*styles)[0].toString() : s.value["curve"].toString()].push_back ({ s.name.toString(), s.value["default"] });
+            }
 
         for (auto& [curve, values] : groups)
         {
@@ -2149,7 +2338,8 @@ void settingsChecks (const juce::File& root)
 
             if (curve.isNotEmpty())
                 for (auto* cfg : { &with, &without })
-                    cfg->getDynamicObject()->setProperty ("curve", curve);
+                    cfg->getDynamicObject()->setProperty (curve.startsWith ("style ") ? "style" : "curve",
+                                                          curve.startsWith ("style ") ? curve.substring (6) : curve);
 
             for (auto& [k, v] : values)
                 with.getDynamicObject()->setProperty (juce::Identifier (k), v);
@@ -2531,6 +2721,9 @@ int main (int argc, char* argv[])
         {
             toneStackChecks();
             triodeChecks();
+            cathodeChecks();
+            rectifierPartsChecks();
+            circuitStageChecks();
             feedbackChecks();
             couplingChecks();
             powerChecks();
@@ -2563,6 +2756,54 @@ int main (int argc, char* argv[])
 
         if (args.size() >= 4 && args[0] == "render")
             return render (args);
+
+        if (args.size() >= 2 && args[0] == "levels")
+        {
+            // A sine through a preset's core at 384 kHz: each block's highest and lowest output over the last 0.3 s
+            // (shows where it clips, and which side first), and what the block says about itself.
+            const double rate = 384000.0, hz = args.size() >= 3 ? args[2].getDoubleValue() : 110.0;
+            const double volts = args.size() >= 4 ? args[3].getDoubleValue() : 0.5;
+            const auto file = juce::File::getCurrentWorkingDirectory().getChildFile (args[1]);
+            amp::Amp a (loadJson (file), rate, rate, file.getParentDirectory(), juce::File ("C:/no/such/folder/ir.wav"));
+            a.prepare (4096, 4096);
+            const auto blocks = amp::flatten (a.core);
+            std::vector<std::vector<float>> probes (blocks.size());
+
+            std::vector<std::vector<float>> supplies (blocks.size());
+
+            for (size_t i = 0; i < blocks.size(); ++i)
+            {
+                blocks[i]->probe = &probes[i];
+
+                if (auto* power = dynamic_cast<amp::Power*> (blocks[i]))
+                    power->supplyProbe = &supplies[i];
+            }
+
+            auto x = sine (hz, volts, 0.6, rate);
+
+            for (size_t i = 0; i < x.size(); i += 4096)
+                a.processCore (x.data() + i, (int) std::min ((size_t) 4096, x.size() - i));
+
+            std::cout << "a " << hz << " Hz sine at " << volts << " V peak (highest / lowest output over the last 0.3 s):\n";
+
+            for (size_t i = 0; i < blocks.size(); ++i)
+            {
+                const auto& p = probes[i];
+                const auto from = p.begin() + (std::ptrdiff_t) (p.size() / 2);
+                std::cout << "  " << (blocks[i]->type + " " + blocks[i]->id).paddedRight (' ', 24) << juce::String (*std::max_element (from, p.end()), 2).paddedLeft (' ', 9)
+                          << juce::String (*std::min_element (from, p.end()), 2).paddedLeft (' ', 10) << "   " << blocks[i]->describe() << "\n";
+
+                if (const auto& s = supplies[i]; ! s.empty())
+                {
+                    const auto half = s.begin() + (std::ptrdiff_t) (s.size() / 2);
+                    std::cout << "      supply: first " << juce::String (s.front(), 4) << " of plate_v, over the last 0.3 s lowest "
+                              << juce::String (*std::min_element (half, s.end()), 4) << ", average "
+                              << juce::String (std::accumulate (half, s.end(), 0.0) / (double) (s.end() - half), 4) << "\n";
+                }
+            }
+
+            return 0;
+        }
     }
     catch (const std::exception& e)
     {

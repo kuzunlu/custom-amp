@@ -265,17 +265,27 @@
         "supply_ohms": {
           "label": "Supply resistance", "type": "number", "unit": "ohm", "min": 0, "max": 1000, "default": 0,
           "short": "Rectifier sag: the resistance between the power transformer and the filter capacitor. 0 = a perfectly stiff supply.",
-          "tooltip": "The power tubes draw more current when you play hard (most of all in class AB), and that current drops the supply voltage across this resistance: the amp 'sags' and compresses, then recovers when you play softly. This is the real cause of tube-rectifier feel. It is the rectifier's own drop plus the transformer winding. Rough guesses (from typical datasheet voltage drops as remembered, not checked against real amps): silicon diodes (the drop is only the winding) about 50-100 ohm; GZ34/5AR4 about 120-170; 5U4GB about 250-300; 5Y3 (small amps) about 400-500. A tube rectifier's drop is not exactly proportional to the current (it grows a bit slower), so this is an approximation. Plate V stays the voltage at idle. The signal view shows the supply as its own strip under the power block."
+          "tooltip": "The power tubes draw more current when you play hard (most of all in class AB), and that current drops the supply voltage across this resistance: the amp 'sags' and compresses, then recovers when you play softly. This is the real cause of tube-rectifier feel. It is the rectifier's own drop plus the transformer winding. Rough guesses (from typical datasheet voltage drops as remembered, not checked against real amps): silicon diodes (the drop is only the winding) about 50-100 ohm; GZ34/5AR4 about 120-170; 5U4GB about 250-300; 5Y3 (small amps) about 400-500. A tube rectifier's drop is not exactly proportional to the current (it grows a bit slower): for that, use Tube rectifier and set this to the winding only. Plate V stays the voltage at idle. The signal view shows the supply as its own strip under the power block."
         },
         "supply_uf": {
           "label": "Filter capacitor", "type": "number", "unit": "uF", "min": 5, "max": 500, "default": 47, "scale": "log",
           "short": "The first filter capacitor of the power supply: how fast the sag comes and goes.",
           "tooltip": "The supply voltage falls and recovers with the time constant Supply resistance x Filter capacitor (for example 250 ohm x 47 uF = 12 ms). A small capacitor makes the sag fast and 'spongy'; a big one makes the supply steadier. Typical first capacitors: 32-100 uF. Only matters when Supply resistance is above 0. (A real supply is also recharged only at the peaks of the mains, 100 or 120 times a second; that ripple is left out.)"
         },
+        "rectifier_drop_v": {
+          "label": "Tube rectifier", "type": "number", "unit": "V", "min": 0, "max": 60, "default": 0,
+          "short": "A tube rectifier: its voltage drop at 100 mA. 0 = silicon diodes (no drop of their own).",
+          "tooltip": "A rectifier tube can only pass so much current (its space charge limits it: Child's law), so its voltage drop grows with the current, as current^(2/3): playing hard pulls the supply down more, and it comes back when you play softly. That is the 'tube rectifier feel'. Plate V stays the voltage at idle with silicon diodes, so turning this up lowers the voltage already at idle, as when you flip the rectifier switch on a real amp. Supply resistance is then only the transformer winding (about 50-100 ohm). Rough values: two 5U4G in parallel (a 100 W amp with a rectifier switch) about 22 V (from a hand-traced model of such an amp); one 5U4G about 30-35 V; GZ34 about 10-15 V (it drops much less). All guesses from published drops, not measured here. The signal view shows the supply."
+        },
+        "mains": {
+          "label": "Mains voltage", "type": "number", "unit": "x", "min": 0.7, "max": 1.1, "default": 1,
+          "short": "The share of the normal mains voltage the amp gets. 1 = normal; about 0.82 = a 'spongy' switch.",
+          "tooltip": "Some amps have a switch (or players use a variac) that feeds the power transformer less voltage: every winding gives that much less, so the plates, the screens, the preamp AND the bias supply all go down together. The tubes run at lower voltage: less headroom, earlier and softer breakup, less power, more sag. A well-known 100 W amp's 'spongy' setting gives about 95 V of 117 V (0.82, from the maker's manual). This scales the supply and the bias; the preamp stages follow it when they are in 'Preamp on this supply'."
+        },
         "preamp_targets": {
           "label": "Preamp on this supply", "type": "id-list", "default": [],
           "short": "The ids of the gain stages fed from this power supply: they sag with it, a little later.",
-          "tooltip": "In a real amp one rectifier and filter capacitor feed everything: the power tubes, then (through more resistors and capacitors, the 'decoupling' filters) the phase inverter and every preamp stage. So when the power tubes pull the supply down, the preamp's voltage follows slowly, and the preamp stages clip a little lower too: more compression and 'bloom' when you dig in. The stages can be anywhere in the chain, also before this power block. Needs Supply resistance above 0 (a stiff supply never sags). The signal view's supply strip shows the voltage they follow."
+          "tooltip": "In a real amp one rectifier and filter capacitor feed everything: the power tubes, then (through more resistors and capacitors, the 'decoupling' filters) the phase inverter and every preamp stage. So when the power tubes pull the supply down, the preamp's voltage follows slowly, and the preamp stages clip a little lower too: more compression and 'bloom' when you dig in. The stages can be anywhere in the chain, also before this power block. Needs Supply resistance, Tube rectifier or Mains (a stiff supply never sags). The signal view's supply strip shows the voltage they follow."
         },
         "preamp_filter_ms": {
           "label": "Preamp supply filter", "type": "number", "unit": "ms", "min": 5, "max": 1000, "default": 100, "scale": "log",
@@ -312,6 +322,11 @@
           "short": "Where the voice coil's inductance starts lifting the speaker's impedance in the highs. Lower = more treble.",
           "tooltip": "The voice coil is also an inductor: at this frequency its reactance equals the coil's resistance (0.8 x nominal), and above it the impedance rises 6 dB per octave. A real speaker rises a little slower than a pure inductor (its magnet's eddy currents), so above about 5 kHz this rises a little too much; the cab cuts there anyway. Only with Speaker resonance above 0."
         },
+        "speaker_top": {
+          "label": "Speaker treble limit", "type": "number", "unit": "x", "min": 0, "max": 10, "default": 0,
+          "short": "Where the speaker's impedance stops rising in the treble, against its nominal (3.6 = 58 ohms on a 16 ohm speaker). 0 = it keeps rising.",
+          "tooltip": "A real voice coil is not a pure inductor: the magnet's iron loses energy to eddy currents, which acts like a resistor across the coil's inductance. So the impedance rises above Speaker treble rise only until it reaches the coil's resistance plus that resistor, then levels off (often around 5-10 kHz). Set the impedance it levels off at, against the nominal (a hand-traced model of a 4x12 cab: 13 + 45 ohm on 16 ohm = 3.6). 0 = no limit (a pure inductor, the sound before this setting). Only with Speaker resonance above 0."
+        },
         "tremolo_hz": {
           "label": "Tremolo speed", "type": "number", "unit": "Hz", "min": 0, "max": 12, "default": 0,
           "short": "Bias tremolo: how fast the power tubes' bias swings up and down. 0 = off.",
@@ -336,9 +351,11 @@
             "british": "Values like the classic British 100 W amps: C1 470 pF, C2 22 nF, C3 22 nF, treble 220k, bass 1M, mid 25k, slope 33k. Less mid scoop (about -5 dB at 700 Hz with all knobs at 5), punchy mids.",
             "american": "Values like the 1959 American tweed bass amp (the circuit the British amps copied): C1 250 pF, C2 20 nF, C3 20 nF, treble 250k, bass 1M, mid 25k, slope 56k. Deeper mid scoop (about -7 dB at 760 Hz with all knobs at 5).",
             "top_boost": "The 60s British 'top boost' circuit (chime amps with EL84s): the same circuit without a mid knob. C1 50 pF, C2 22 nF, C3 22 nF, treble 1M log, bass 1M log, slope 100k, and a fixed 10k where the mid pot would be (that value is a guess: check the schematic). Bright and jangly, strong treble range.",
+            "modern": "The American circuit as in a modern 100 W high-gain amp's lead channel (from a hand-traced schematic of a 2-channel 'rectifier' head): C1 680 pF, C2 20 nF, C3 20 nF, treble 220k, bass 1M, mid 25k, slope 47k, plus its PRESENCE network from the treble pot's wiper to ground (22k, 3 nF and a 25k presence pot). Has a fourth knob: Presence.",
+            "bright_gain": "NOT a tone stack: a gain (volume) pot between two tubes with a bright capacitor from its top to its wiper, as in a modern high-gain amp's lead channel (hand-traced schematic): the coupling capacitor 20 nF, 2M2 to ground, the 1M audio pot with 1 nF across its top half, the 470k grid stopper and the next tube's input capacitance (125 pF, mostly its Miller part). One knob: Volume. Turned down, the bright capacitor lets the treble past the pot: a big treble boost at low gain, almost none at full gain, as on the real amp. Set Source resistance to the driving tube's output resistance (about 58k for a 12AX7 with 220k).",
             "james": "The 'James' bass/treble circuit (a passive Baxandall, as in many hi-fi and some guitar amps): bass and treble only, both 1M log pots. FLAT with both knobs at 5 (it then loses about 21 dB); bass +-15 dB at 40 Hz, treble +18/-15 dB at 8 kHz, and 1 kHz hardly moves. The part values are a design for this plugin, not copied from one amp."
           },
-          "circuits": { "british": "fmv", "american": "fmv", "top_boost": "fmv", "james": "james" },
+          "circuits": { "british": "fmv", "american": "fmv", "top_boost": "fmv", "james": "james", "modern": "fmv_presence", "bright_gain": "volume" },
           "short": "Which circuit and set of part values to start from.",
           "tooltip": "The starting circuit and part values. Any single part can then be changed with 'Parts'. The top_boost and james styles have no mid knob: setting 'mid' with them is an error. The values are from common published schematics; check them against the schematic of the exact amp you want to copy."
         },
@@ -353,6 +370,26 @@
               "R2": "Bass pot total resistance (ohms). Bigger = more bass range.",
               "R3": "Mid pot total resistance (ohms). Bigger = more mids overall. In top_boost: the fixed resistor where the mid pot would be.",
               "R4": "Slope resistor (ohms). The most important value for the character: smaller = more mids and more output (British), bigger = deeper scoop (American, and amps with a 100k slope resistor sound very scooped)."
+            },
+            "fmv_presence": {
+              "C1": "Treble capacitor (farads, e.g. 680e-12 = 680 pF). Bigger = the treble knob reaches lower and the sound gets brighter.",
+              "C2": "Bass capacitor (farads, e.g. 20e-9 = 20 nF). Bigger = more low bass.",
+              "C3": "Mid capacitor (farads). Bigger = the mid knob works lower (47 nF: it reaches the low mids).",
+              "R1": "Treble pot total resistance (ohms).",
+              "R2": "Bass pot total resistance (ohms). Bigger = more bass range.",
+              "R3": "Mid pot total resistance (ohms). Bigger = more mids overall.",
+              "R4": "Slope resistor (ohms). Smaller = more mids and more output, bigger = deeper scoop.",
+              "R5": "Presence: the resistor from the treble pot's wiper into the presence network (ohms). Smaller = the presence knob takes away more treble when turned down.",
+              "C4": "Presence capacitor (farads, e.g. 3e-9 = 3 nF). Bigger = the presence knob works lower down, into the upper mids.",
+              "R6": "Presence pot total resistance (ohms), used as a variable resistor to ground: turned up = more resistance = less treble taken away."
+            },
+            "volume": {
+              "C1": "Coupling capacitor from the driving tube (farads, e.g. 20e-9 = 20 nF). Smaller = less bass into the next stage (a 'tight' mod uses 2.2 nF).",
+              "R1": "Resistor from after the coupling capacitor to ground (ohms).",
+              "R2": "Volume pot total resistance (ohms).",
+              "C2": "Bright capacitor across the top half of the pot (farads, e.g. 1e-9 = 1 nF). Bigger = the boost reaches lower, into the mids. 0 is not allowed: use a tiny value like 1e-15 for none.",
+              "R3": "Grid stopper from the wiper to the next tube's grid (ohms). With C3 it cuts the highest treble.",
+              "C3": "The next tube's input capacitance (farads): its grid-to-cathode capacitance plus the Miller part (grid-to-plate capacitance x (1 + its gain)). A 12AX7 with a bypassed cathode: about 100-130 pF."
             },
             "james": {
               "C1": "Treble capacitor from the input to the top of the treble pot (farads). Bigger = the treble knob reaches lower.",
@@ -370,34 +407,44 @@
           "tooltip": "Only list the parts you want to change; the others come from the style. Units are farads and ohms: 470 pF = 470e-12, 22 nF = 22e-9, 220k = 220e3, 1M = 1e6. This is how you copy one exact amp from its schematic."
         },
         "treble": {
-          "label": "Treble", "type": "number", "unit": "", "min": 0, "max": 10, "default": 5,
+          "label": "Treble", "type": "number", "unit": "", "min": 0, "max": 10, "default": 5, "styles": ["british", "american", "top_boost", "james", "modern"],
           "short": "The treble knob, 0 to 10.",
           "tooltip": "Moves the output pick-off point along the treble pot. Up = more highs, AND less mids and bass (the knobs share one circuit). Measured with British values and the other knobs at 5: 3 kHz goes from -10.5 dB (treble 0) to -1.7 dB (treble 10)."
         },
         "mid": {
-          "label": "Middle", "type": "number", "unit": "", "min": 0, "max": 10, "default": 5, "styles": ["british", "american"],
+          "label": "Middle", "type": "number", "unit": "", "min": 0, "max": 10, "default": 5, "styles": ["british", "american", "modern"],
           "short": "The middle knob, 0 to 10.",
           "tooltip": "Sets how much the mid pot holds the mids up. Up = more mids AND a louder sound overall, because more of the signal gets through. At 0 you get the deepest scoop and the lowest volume. Measured with British values: 500 Hz goes from -11.8 dB (mid 0) to -6.6 dB (mid 10), and 3 kHz moves too (-8.5 to -4.1 dB)."
         },
         "bass": {
-          "label": "Bass", "type": "number", "unit": "", "min": 0, "max": 10, "default": 5,
+          "label": "Bass", "type": "number", "unit": "", "min": 0, "max": 10, "default": 5, "styles": ["british", "american", "top_boost", "james", "modern"],
           "short": "The bass knob, 0 to 10.",
           "tooltip": "Sets how much low end gets through. Most of the change happens in the top half of the knob when the taper is 'log' (like the real audio-taper pot). Measured with British values: 100 Hz goes from -10.7 dB (bass 0) to -2.7 dB (bass 10). The effect is a bit smaller when the treble is high, because the knobs share one circuit."
         },
+        "presence": {
+          "label": "Presence", "type": "number", "unit": "", "min": 0, "max": 10, "default": 5, "styles": ["modern"],
+          "short": "The presence knob of the modern style, 0 to 10 (a treble cut in the preamp: up = brighter).",
+          "tooltip": "In this circuit the presence knob is NOT in the power amp's feedback loop (the amp it comes from has no feedback loop in its modern mode): it is a resistor, a capacitor and a pot from the tone stack's output to ground, so turned down it takes away the upper treble. The pot is a variable resistor: 10 = 25k (the least cut), 0 = almost nothing (the most cut). Linear. Only the modern style has it."
+        },
+        "volume": {
+          "label": "Volume", "type": "number", "unit": "", "min": 0, "max": 10, "default": 5, "styles": ["bright_gain"],
+          "short": "The bright_gain circuit's knob: the gain (volume) pot, 0 to 10 (audio taper).",
+          "tooltip": "An audio-taper pot (half way round = 10% of the resistance): at 5 about -20 dB at low frequencies. The bright capacitor across its top half passes the treble around it, so the lower the knob, the bigger the treble boost (and the higher the knob, the darker and fuller the sound). At 10 the capacitor does nothing. Only the bright_gain style has it."
+        },
         "treble_taper": {
-          "label": "Treble taper", "type": "choice", "default": "linear",
+          "label": "Treble taper", "type": "choice", "default": "linear", "styles": ["british", "american", "top_boost", "james", "modern"],
           "choices": { "linear": "Resistance changes evenly as you turn.", "log": "Audio taper: at the half-way point only 10% of the resistance. Most of the change is at the top of the knob." },
           "short": "How the treble pot's resistance changes as you turn it (top_boost and james: log unless you set it).",
           "tooltip": "Real amps use either kind; the schematic says 'LIN' (linear, sometimes 'B') or 'LOG' (audio, sometimes 'A'). It changes where on the knob the sound changes most, not the range."
         },
         "mid_taper": {
-          "label": "Middle taper", "type": "choice", "default": "linear", "styles": ["british", "american"],
+          "label": "Middle taper", "type": "choice", "default": "linear", "styles": ["british", "american", "modern"],
           "choices": { "linear": "Resistance changes evenly as you turn.", "log": "Audio taper: at the half-way point only 10% of the resistance." },
           "short": "How the mid pot's resistance changes as you turn it.",
           "tooltip": "See Treble taper. Check the schematic of the amp you copy."
         },
         "bass_taper": {
-          "label": "Bass taper", "type": "choice", "default": "log",
+          "label": "Bass taper", "type": "choice", "default": "log", "styles": ["british", "american", "top_boost", "james", "modern"],
           "choices": { "linear": "Resistance changes evenly as you turn.", "log": "Audio taper: at the half-way point only 10% of the resistance (the usual choice for bass pots)." },
           "short": "How the bass pot's resistance changes as you turn it.",
           "tooltip": "See Treble taper. Bass pots are usually audio taper ('LOG' or 'A')."
@@ -509,6 +556,11 @@
           "short": "The same stage without its non-linear parts, for comparing (X-ray listening uses it).",
           "tooltip": "On: the curve becomes the straight line through the stage's working point, with the same slope: quiet playing sounds the same, but nothing clips, and there is no bias shift. Comparing a stage with its linear twin shows exactly what the clipping does; X-ray listening subtracts one from the other so you hear only that."
         },
+        "invert": {
+          "label": "Invert", "type": "toggle", "default": false,
+          "short": "Turn the wave upside down, as a real tube stage does (the plate falls when the grid rises).",
+          "tooltip": "A real tube stage inverts: its output is upside down. One stage alone sounds the same either way, but in a chain of uneven stages (a cold clipper after a hot stage, for example) it decides which half of the wave each stage clips, and so which harmonics you get. Turn it on for every tube stage when you copy a schematic (a cathode follower does NOT invert). Off = the old behaviour (every stage upright; the built-in presets made before this setting). Not allowed inside a feedback loop."
+        },
         "drive_db": {
           "label": "Drive", "type": "number", "unit": "dB", "min": -12, "max": 60, "default": 0,
           "short": "How hard the sound hits the clipping curve. More = more distortion.",
@@ -575,7 +627,52 @@
         "bias_v": {
           "label": "Bias voltage", "type": "number", "unit": "V", "min": -10, "max": -0.2, "default": -1.5, "curve": "triode",
           "short": "Triode curve: the grid voltage at rest (below 0). Sets how 'hot' or 'cold' the stage is.",
-          "tooltip": "The most important setting for the character of a tube stage. Around -1 to -1.5 V (a 1.5k cathode resistor in a real amp) = a normal 'hot' stage: the top clips first when the grid reaches 0 V (grid current). Around -2.5 to -4 V (a 10k cathode resistor) = a 'cold clipper': the bottom squashes very early, which gives a lot of 2nd harmonic and the tight, aggressive grind of many high-gain amps (measured: 24% 2nd harmonic at -2.5 V). In a real amp, bias voltage = cathode current x cathode resistor. Only used when Curve is 'triode'. With this curve, Drive sets how many volts reach the grid: a guitar gives about 0.1-1 V, earlier stages give many volts."
+          "tooltip": "The most important setting for the character of a tube stage. Around -1 to -1.5 V (a 1.5k cathode resistor in a real amp) = a normal 'hot' stage: the top clips first when the grid reaches 0 V (grid current). Around -2.5 to -4 V (a 10k cathode resistor) = a 'cold clipper': the bottom squashes very early, which gives a lot of 2nd harmonic and the tight, aggressive grind of many high-gain amps (measured: 24% 2nd harmonic at -2.5 V). In a real amp, bias voltage = cathode current x cathode resistor (to work that out from the schematic instead, set Cathode resistor and leave this empty). Only used when Curve is 'triode'. With this curve, Drive sets how many volts reach the grid: a guitar gives about 0.1-1 V, earlier stages give many volts."
+        },
+        "cathode_ohms": {
+          "label": "Cathode resistor", "type": "number", "unit": "ohm", "min": 0, "max": 100000, "default": 0, "curve": "triode",
+          "short": "Triode curve: the cathode resistor from the schematic. The tube then biases itself. 0 = a fixed Bias voltage instead.",
+          "tooltip": "Most preamp tubes bias themselves: their current flows through a resistor from the cathode to ground, which lifts the cathode above the grid (the grid sits at 0 V). Set this to that resistor and leave Bias voltage empty: the bias is worked out exactly. Without a bypass capacitor (Cathode capacitor 0) the resistor also fights every change of the current: much less gain, and the tube clips differently. That is the 'cold clipper' of many high-gain amps: a big unbypassed resistor (10k-39k) makes the tube cut off early on one side while the other side stays clean, so the stage squares off one half of the wave. Only used when Curve is 'triode'."
+        },
+        "cathode_uf": {
+          "label": "Cathode capacitor", "type": "number", "unit": "uF", "min": 0, "max": 100, "default": 0, "curve": "triode",
+          "short": "Triode curve: the bypass capacitor across the cathode resistor. 0 = none (unbypassed).",
+          "tooltip": "A capacitor across the cathode resistor lets the highs past it: above its corner the stage has its full gain, below it less (the resistor's feedback). Small capacitors (0.47-1 uF) cut the bass going into the next stage: a tight, focused high-gain sound. Big ones (22-25 uF) keep full gain down to the lowest notes: a fat sound. When you play hard the capacitor also charges up and the stage runs colder for a moment, like the real one. Needs Cathode resistor."
+        },
+        "source_ohms": {
+          "label": "Grid source resistance", "type": "number", "unit": "ohm", "min": 0, "max": 2000000, "default": 0, "curve": "triode",
+          "short": "Triode curve: the resistance that drives this tube's grid (its grid stopper plus what is in front). 0 = a simple grid rule instead.",
+          "tooltip": "When a stage is driven past 0 V on its grid, the grid draws current, and that current drops across the resistance in front of it: the grid can then hardly rise any further. A big resistance (a 470k grid stopper) clips the top early and softly; a small one (a cathode follower in front) lets the grid go further and draws a lot of current. Set this to the grid stopper plus the output resistance of what drives it (the pot's wiper, the previous plate): the grid current is then a real 12AX7's, measured by Dempwolf and Zoelzer (2011). 0 = the old simple rule (above 0 V the grid rises 2% of the input). Only used when Curve is 'triode'."
+        },
+        "follower_ohms": {
+          "label": "Cathode follower", "type": "number", "unit": "ohm", "min": 0, "max": 1000000, "default": 0, "curve": "triode",
+          "short": "Triode curve: a cathode follower straight after this stage's plate: its cathode resistor. The output is then its cathode. 0 = none.",
+          "tooltip": "Many high-gain amps (the 800-style British amps, the big American ones) put a cathode follower between the last preamp tube and the tone stack, wired straight to that tube's plate (no capacitor). It does not add gain, but it clips: when the plate swings up, the follower's grid can get above its cathode and draws grid current through the plate resistor of the stage before, which flattens that half of the wave (the 'cathode follower compression'). This solves the plate and the follower together. Set it to the follower's cathode resistor (usually 100k); the follower's plate supply is Follower supply."
+        },
+        "follower_v": {
+          "label": "Follower supply", "type": "number", "unit": "V", "min": 0, "max": 500, "default": 0, "curve": "triode",
+          "short": "Triode curve: the plate supply of the cathode follower. 0 = the same as Supply voltage.",
+          "tooltip": "The supply on the cathode follower's plate (usually the same node as the stage before it). Only with Cathode follower."
+        },
+        "tail_ohms": {
+          "label": "Long-tail resistor", "type": "number", "unit": "ohm", "min": 0, "max": 10000, "default": 0, "curve": "triode",
+          "short": "Triode curve: makes this stage a long-tailed pair phase inverter: the resistor between the joined cathodes and the grids' return. 0 = a single tube.",
+          "tooltip": "Most push-pull amps split the signal with a long-tailed pair: two triodes with their cathodes joined, one grid gets the signal, the other is held still. The joined cathodes go through a small resistor (this, often 470 ohm to 1k: it sets the bias) and then a big one to ground (Long-tail rest). This solves both triodes together: they share one current, so when one takes more the other takes less, and the pair clips almost the same on both halves (a single triode clips unevenly). The output is half the difference of the two plates: what each power tube's grid gets. Supply voltage and Plate resistor are the driven triode's; Other plate resistor the other's. Leave Bias voltage out."
+        },
+        "tail_rest_ohms": {
+          "label": "Long-tail rest", "type": "number", "unit": "ohm", "min": 0, "max": 100000, "default": 0, "curve": "triode",
+          "short": "Triode curve: the long-tailed pair's resistance from the grids' return to ground (the 'tail').",
+          "tooltip": "The big resistor (or resistors) below the bias resistor, to ground: usually 10k-22k. The bigger, the better the two halves balance. Only with Long-tail resistor."
+        },
+        "other_plate_ohms": {
+          "label": "Other plate resistor", "type": "number", "unit": "ohm", "min": 0, "max": 500000, "default": 0, "curve": "triode",
+          "short": "Triode curve: the plate resistor of the long-tailed pair's other triode.",
+          "tooltip": "Often a little bigger than the driven triode's (82k and 100k, or 82k and 90k), so both outputs are equally big. Only with Long-tail resistor."
+        },
+        "tap_ohms": {
+          "label": "Other grid tap", "type": "number", "unit": "ohm", "min": 0, "max": 100000, "default": 0, "curve": "triode",
+          "short": "Triode curve: where on the tail the other triode's grid is held (its capacitor goes there): this much above ground. 0 = ground.",
+          "tooltip": "The other grid is held still for the signal by a capacitor, to ground or to a point on the tail (where the negative feedback comes in). Set the resistance from that point down to ground. Only with Long-tail resistor."
         },
         "bias": {
           "label": "Bias", "type": "number", "unit": "", "min": -1, "max": 1, "default": 0,

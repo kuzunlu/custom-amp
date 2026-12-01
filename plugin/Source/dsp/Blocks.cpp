@@ -98,7 +98,7 @@ void EqBlock::process (double* x, int n) noexcept
 
 //==============================================================================
 Tonestack::Tonestack (const Cfg& cfg, const BuildContext& ctx)
-    : LoopBlock (cfg, { "style", "parts", "treble", "mid", "bass", "treble_taper", "mid_taper", "bass_taper",
+    : LoopBlock (cfg, { "style", "parts", "treble", "mid", "bass", "presence", "volume", "treble_taper", "mid_taper", "bass_taper",
                         "source_ohms", "load_ohms", "level_db" })
 {
     struct Style
@@ -109,6 +109,8 @@ Tonestack::Tonestack (const Cfg& cfg, const BuildContext& ctx)
     };
     static const std::map<juce::String, std::vector<juce::String>> circuits {
         { "fmv", { "treble", "mid", "bass" } },
+        { "fmv_presence", { "treble", "mid", "bass", "presence" } },
+        { "volume", { "volume" } },
         { "james", { "treble", "bass" } },
     };
     static const std::map<juce::String, Style> styles {
@@ -119,11 +121,21 @@ Tonestack::Tonestack (const Cfg& cfg, const BuildContext& ctx)
         { "james", { "james", { { "C1", 220e-12 }, { "C2", 2.2e-9 }, { "C3", 4.7e-9 }, { "C4", 47e-9 },
                                 { "R1", 1e6 }, { "R2", 1e6 }, { "R3", 100e3 }, { "R4", 10e3 }, { "R5", 100e3 } },
                      {}, { { "treble", "log" }, { "bass", "log" } } } },
+        // The american stack as in a modern high-gain amp's lead channel (a hand trace of the 2-channel rectifier
+        // head), with its presence network from the treble wiper to ground: R5, C4, then the presence pot R6 as a
+        // rheostat (turned up = more resistance = less treble taken away).
+        { "modern", { "fmv_presence", { { "C1", 680e-12 }, { "C2", 20e-9 }, { "C3", 20e-9 }, { "R1", 220e3 }, { "R2", 1e6 },
+                                        { "R3", 25e3 }, { "R4", 47e3 }, { "R5", 22e3 }, { "C4", 3e-9 }, { "R6", 25e3 } }, {}, {} } },
+        // Not a tone stack: a gain (volume) pot with a bright capacitor from its top to its wiper, between two tubes, as
+        // in the same amp's lead channel: the coupling capacitor C1, a resistor to ground R1, the pot R2 with the bright
+        // capacitor C2, the grid stopper R3 and the next grid's input capacitance C3 (with its Miller part, gain about 60).
+        { "bright_gain", { "volume", { { "C1", 20e-9 }, { "R1", 2.2e6 }, { "R2", 1e6 }, { "C2", 1e-9 }, { "R3", 470e3 }, { "C3", 125e-12 } },
+                           {}, { { "volume", "log" } } } },
     };
     const auto styleName = cfg.text ("style", "british");
 
     if (styles.count (styleName) == 0)
-        throw PresetError ("tonestack: unknown style '" + styleName + "'. Use one of: british, american, top_boost, james");
+        throw PresetError ("tonestack: unknown style '" + styleName + "'. Use one of: british, american, top_boost, james, modern, bright_gain");
 
     const auto& style = styles.at (styleName);
     auto parts = style.parts;
@@ -144,16 +156,18 @@ Tonestack::Tonestack (const Cfg& cfg, const BuildContext& ctx)
     }
 
     std::map<juce::String, double> knobs;
-    const std::map<juce::String, juce::String> tapers { { "treble", "linear" }, { "mid", "linear" }, { "bass", "log" } };
+    const std::map<juce::String, juce::String> tapers { { "treble", "linear" }, { "mid", "linear" }, { "bass", "log" },
+                                                        { "presence", "linear" }, { "volume", "log" } };
     const auto& knobNames = circuits.at (style.circuit);
 
-    for (auto* knob : { "treble", "mid", "bass" })
+    for (auto* knob : { "treble", "mid", "bass", "presence", "volume" })
     {
         const auto tapeKey = juce::String (knob) + "_taper";
+        const bool hasTaper = juce::String (knob) != "presence" && juce::String (knob) != "volume";  // fixed: a linear rheostat, an audio pot
 
         if (std::find (knobNames.begin(), knobNames.end(), knob) == knobNames.end() || style.fixed.count (knob) > 0)
         {
-            if (cfg.has (knob) || cfg.has (tapeKey.toRawUTF8()))
+            if (cfg.has (knob) || (hasTaper && cfg.has (tapeKey.toRawUTF8())))
                 throw PresetError ("tonestack: the " + styleName + " style has no " + knob + " knob");
 
             knobs[knob] = (style.fixed.count (knob) > 0 ? style.fixed.at (knob) : 0.0) / 10;
@@ -165,7 +179,8 @@ Tonestack::Tonestack (const Cfg& cfg, const BuildContext& ctx)
         if (value < 0 || value > 10)
             throw PresetError (juce::String ("tonestack: ") + knob + " must be from 0 to 10, got " + juce::String (value));
 
-        const auto taper = cfg.text (tapeKey.toRawUTF8(), style.tapers.count (knob) > 0 ? style.tapers.at (knob) : tapers.at (knob));
+        const auto taper = hasTaper ? cfg.text (tapeKey.toRawUTF8(), style.tapers.count (knob) > 0 ? style.tapers.at (knob) : tapers.at (knob))
+                                    : style.tapers.count (knob) > 0 ? style.tapers.at (knob) : tapers.at (knob);
 
         if (taper != "log" && taper != "linear")
             throw PresetError (juce::String ("tonestack: ") + knob + "_taper must be 'log' or 'linear'");
@@ -176,7 +191,18 @@ Tonestack::Tonestack (const Cfg& cfg, const BuildContext& ctx)
 
     const double t = knobs["treble"], m = knobs["mid"], l = knobs["bass"];
     const double r = 1.0;  // a pot turned fully to one end still has a tiny resistance
-    const std::vector<Part> netlist = style.circuit == "fmv"
+    const double v = knobs["volume"];
+    std::vector<Part> netlist = style.circuit == "volume"
+        ? std::vector<Part> {
+              { 'C', parts["C1"], "in", "a" },
+              { 'R', parts["R1"], "a", "gnd" },
+              { 'R', std::max (parts["R2"] * (1 - v), r), "a", "w" },
+              { 'R', std::max (parts["R2"] * v, r), "w", "gnd" },
+              { 'C', parts["C2"], "a", "w" },
+              { 'R', parts["R3"], "w", "out" },
+              { 'C', parts["C3"], "out", "gnd" },
+          }
+        : style.circuit != "james"
         ? std::vector<Part> {
               { 'C', parts["C1"], "in", "top" },
               { 'R', std::max (parts["R1"] * (1 - t), r), "top", "out" },
@@ -202,6 +228,13 @@ Tonestack::Tonestack (const Cfg& cfg, const BuildContext& ctx)
               { 'C', parts["C2"], "u", "gnd" },
           };
 
+    if (style.circuit == "fmv_presence")
+    {
+        netlist.push_back ({ 'R', parts["R5"], "out", "p" });
+        netlist.push_back ({ 'C', parts["C4"], "p", "q" });
+        netlist.push_back ({ 'R', std::max (parts["R6"] * knobs["presence"], r), "q", "gnd" });
+    }
+
     std::vector<double> b, a;
     digitalFilter (netlist, ctx.rate, cfg.number ("source_ohms", 1000.0), cfg.number ("load_ohms", 1e6), b, a);
     filter = Iir (b, a);
@@ -217,13 +250,14 @@ void Tonestack::process (double* x, int n) noexcept
 //==============================================================================
 static const std::map<juce::String, std::set<juce::String>> curveSettings {
     { "custom", { "top", "top_softness", "bottom", "bottom_softness" } },
-    { "triode", { "tube", "plate_v", "plate_ohms", "bias_v", "plate_volts" } },
+    { "triode", { "tube", "plate_v", "plate_ohms", "bias_v", "plate_volts", "cathode_ohms", "cathode_uf", "source_ohms",
+                  "follower_ohms", "follower_v", "tail_ohms", "tail_rest_ohms", "other_plate_ohms", "tap_ohms" } },
 };
 
 static std::set<juce::String> gainSettings()
 {
     std::set<juce::String> s { "drive_db", "curve", "bias", "level_db", "pre", "post", "oversample",
-                               "bias_shift", "shift_attack_ms", "shift_release_ms", "coupling_nf", "grid_ohms", "linear" };
+                               "bias_shift", "shift_attack_ms", "shift_release_ms", "coupling_nf", "grid_ohms", "linear", "invert" };
 
     for (auto& [curve, names] : curveSettings)
         s.insert (names.begin(), names.end());
@@ -268,11 +302,43 @@ Gain::Gain (const Cfg& cfg, const BuildContext& ctx) : LoopBlock (cfg, gainSetti
     }
     else if (name == "triode")
     {
-        const double biasV = cfg.number ("bias_v", -1.5);
-        curve = makeTriodeCurve (cfg.text ("tube", "12AX7"), cfg.number ("plate_v", 300.0),
-                                 cfg.number ("plate_ohms", 100e3), biasV, tubeInfo);
-        top = -biasV;
+        const double cathodeOhms = cfg.number ("cathode_ohms", 0.0), cathodeUf = cfg.number ("cathode_uf", 0.0);
+
+        if ((cathodeOhms > 0 || cfg.number ("tail_ohms", 0.0) > 0) && cfg.has ("bias_v"))
+            throw PresetError ("triode: with cathode_ohms or tail_ohms the tube biases itself, so leave bias_v out");
+
+        if (cathodeUf < 0 || (cathodeUf > 0 && cathodeOhms <= 0))
+            throw PresetError ("triode: cathode_uf (the bypass capacitor) needs cathode_ohms, and must be 0 or more");
+
+        TriodeSpec spec;
+        spec.tube = cfg.text ("tube", "12AX7");
+        spec.plateV = cfg.number ("plate_v", 300.0);
+        spec.plateOhms = cfg.number ("plate_ohms", 100e3);
+        spec.biasV = cfg.number ("bias_v", -1.5);
+        spec.cathodeOhms = cathodeOhms;
+        spec.bypassed = cathodeUf > 0;
+        spec.sourceOhms = cfg.number ("source_ohms", 0.0);
+        spec.followerOhms = cfg.number ("follower_ohms", 0.0);
+        spec.followerV = cfg.number ("follower_v", 0.0);
+        spec.tailOhms = cfg.number ("tail_ohms", 0.0);
+        spec.tailRestOhms = cfg.number ("tail_rest_ohms", 0.0);
+        spec.otherPlateOhms = cfg.number ("other_plate_ohms", 0.0);
+        spec.tapOhms = cfg.number ("tap_ohms", 0.0);
+        curve = makeTriodeCurve (spec, tubeInfo);
+        top = tubeInfo.top;
         isTriode = true;
+
+        // The bypass capacitor across the cathode resistor: C dvk/dt = dI - vk / Rk (vk = the cathode's swing, dI = the
+        // plate current's). Over one sample (dI held) vk moves towards Rk dI with the time constant Rk C. The tube sees
+        // the grid minus vk: below the corner the resistor's feedback lowers the gain, and loud playing charges it
+        // (the bias moves colder, as on real amps). Rk dI per unit of curve output (plate swing / gain) is about
+        // Rk gain / Rp; taken as gain / lowGain - 1 instead, so far below the corner the gain is exactly the unbypassed
+        // stage's (a rising cathode also lowers the plate-to-cathode voltage: mu + 1 instead of mu).
+        if (cathodeUf > 0)
+        {
+            cathodeDecay = std::exp (-1.0 / (cathodeOhms * cathodeUf * 1e-6 * ctx.rate));
+            cathodePerOut = tubeInfo.gain / tubeInfo.lowGain - 1;
+        }
 
         if (cfg.flag ("plate_volts", false))
             level *= tubeInfo.gain;  // put the stage's real gain back: output = plate swing in volts
@@ -284,6 +350,11 @@ Gain::Gain (const Cfg& cfg, const BuildContext& ctx) : LoopBlock (cfg, gainSetti
                    : name == "diode" ? Curve::Kind::diode
                                      : Curve::Kind::soft;
     }
+
+    // A real tube stage turns the wave upside down (the plate falls when the grid rises). One stage alone sounds the
+    // same either way, but in a chain of uneven stages it decides which half of the wave each one clips.
+    if (cfg.flag ("invert", false))
+        level = -level;
 
     drive = dbToGain (cfg.number ("drive_db", 0.0));
     bias = cfg.number ("bias", 0.0);
@@ -318,12 +389,13 @@ void Gain::reset() noexcept
     pre.reset();
     post.reset();
     shift = 0.0;
+    cathode = 0.0;
     h = 1.0;
 }
 
 void Gain::process (double* x, int n) noexcept
 {
-    if (headroom == nullptr && supplyHeadroom == nullptr && shiftAmount == 0)
+    if (headroom == nullptr && supplyHeadroom == nullptr && shiftAmount == 0 && cathodeDecay == 0)
     {
         for (int i = 0; i < n; ++i)
             x[i] = post.tick (curve (pre.tick (x[i]) * drive + bias) - offset) * level;
@@ -337,10 +409,13 @@ void Gain::process (double* x, int n) noexcept
     {
         const double hh = (headroom != nullptr ? headroom[i] : 1.0) * (supplyHeadroom != nullptr ? *supplyHeadroom : 1.0);
         const double g = pre.tick (x[i]) * drive / hh + bias;
-        const double y = hh * (curve (g + shift) - offset);
+        const double y = hh * (curve (g + shift - cathode) - offset);
 
         if (shiftAmount != 0)
-            shift = nextShift (shift, g);
+            shift = nextShift (shift, g - cathode);
+
+        if (cathodeDecay != 0)
+            cathode = nextCathode (y);
 
         x[i] = post.tick (y) * level;
     }
@@ -350,7 +425,8 @@ double Gain::peek (double v) const noexcept
 {
     const double g = pre.peek (v) * driveOverH + bias;
     triedG = g;
-    return post.peek (h * (curve (g + shift) - offset)) * level;
+    triedY = h * (curve (g + shift - cathode) - offset);
+    return post.peek (triedY) * level;
 }
 
 void Gain::commitTried() noexcept
@@ -358,7 +434,10 @@ void Gain::commitTried() noexcept
     pre.commitTried();
 
     if (shiftAmount != 0)
-        shift = nextShift (shift, triedG);
+        shift = nextShift (shift, triedG - cathode);
+
+    if (cathodeDecay != 0)
+        cathode = nextCathode (triedY);
 
     post.commitTried();
 }
@@ -369,7 +448,9 @@ juce::String Gain::describe() const
         return {};
 
     return "plate " + juce::String (juce::roundToInt (tubeInfo.plateV)) + " V, " + juce::String (tubeInfo.plateMa, 2)
-           + " mA, gain " + juce::String (juce::roundToInt (tubeInfo.gain));
+           + " mA, gain " + juce::String (juce::roundToInt (tubeInfo.gain))
+           + (tubeInfo.cathodeV > 0 ? ", cathode " + juce::String (tubeInfo.cathodeV, 2) + " V" : juce::String())
+           + (tubeInfo.followerV > 0 ? ", follower's cathode " + juce::String (tubeInfo.followerV, 1) + " V" : juce::String());
 }
 
 //==============================================================================
@@ -387,12 +468,19 @@ Power::Power (const Cfg& cfg, const BuildContext& ctx)
                         "pre", "post", "oversample", "bias_shift", "shift_attack_ms", "shift_release_ms",
                         "supply_ohms", "supply_uf", "preamp_targets", "preamp_filter_ms", "transformer_low_hz",
                         "transformer_sat_hz", "pairs", "coupling_nf", "grid_ohms", "linear", "speaker_hz", "speaker_peak",
-                        "speaker_q", "speaker_rise_hz", "tremolo_hz", "tremolo_v" })
+                        "speaker_q", "speaker_rise_hz", "speaker_top", "tremolo_hz", "tremolo_v", "rectifier_drop_v", "mains" })
 {
     const double plateV = cfg.number ("plate_v", 450.0);
     const double screenV = cfg.number ("screen_v", 0.0);
+    // mains: the share of the normal mains voltage reaching the power transformer (a "spongy" switch or a variac). Every
+    // winding gives that much less, the bias supply too, so the tubes' bias scales with it (the supply below does too).
+    mains = cfg.number ("mains", 1.0);
+
+    if (mains < 0.5 || mains > 1.2)
+        throw PresetError ("power: mains must be from 0.5 to 1.2 (1 = the normal mains voltage), got " + juce::String (mains));
+
     tubeName = cfg.text ("tube", "EL34");
-    tubes = PushPull::make (tubeName, plateV, screenV != 0 ? screenV : plateV, cfg.number ("bias_v", -45.0),
+    tubes = PushPull::make (tubeName, plateV, screenV != 0 ? screenV : plateV, cfg.number ("bias_v", -45.0) * mains,
                             cfg.number ("raa_ohms", 3400.0), cfg.number ("mismatch", 0.0), wholePairs (cfg.number ("pairs", 1)));
     supply = tubes.supply (1.0);
     double idleDraw = 0.0;
@@ -416,10 +504,14 @@ Power::Power (const Cfg& cfg, const BuildContext& ctx)
     // output. Without negative feedback the swing rises where the speaker's impedance does (the resonance, the highs).
     const double speakerHz = cfg.number ("speaker_hz", 0.0), peak = cfg.number ("speaker_peak", 5.0);
     const double q = cfg.number ("speaker_q", 3.0), riseHz = cfg.number ("speaker_rise_hz", 1500.0);
+    const double highTop = cfg.number ("speaker_top", 0.0);
 
     if (speakerHz != 0 && (speakerHz < 20 || speakerHz > 500 || peak <= 1 || peak > 20 || q <= 0 || riseHz <= 0))
         throw PresetError ("power: speaker_hz must be 0 (a plain resistor) or from 20 to 500, speaker_peak above 1 (up to 20), "
                            "speaker_q and speaker_rise_hz above 0");
+
+    if (highTop != 0 && (highTop <= 0.8 || highTop > 20))
+        throw PresetError ("power: speaker_top must be 0 (no limit) or above 0.8 (the voice coil's own resistance) up to 20");
 
     if (speakerHz != 0)
     {
@@ -428,13 +520,41 @@ Power::Power (const Cfg& cfg, const BuildContext& ctx)
         const double rm = peak - re, k = 2 * tubes.rp / cfg.number ("raa_ohms", 3400.0);
         // z (s) = Re + Le s + rm (w0 / q) s / (s^2 + (w0 / q) s + w0^2): numerator and denominator, from s^0 up.
         const std::vector<double> d { w0 * w0, w0 / q, 1.0 };
-        const std::vector<double> nz { re * w0 * w0, re * w0 / q + le * w0 * w0 + rm * w0 / q, re + le * w0 / q, le };
+        std::vector<double> nz { re * w0 * w0, re * w0 / q + le * w0 * w0 + rm * w0 / q, re + le * w0 / q, le }, dz { d[0], d[1], d[2], 0.0 };
+
+        if (highTop > 0)
+        {
+            // The coil's inductance with the magnet's eddy-current losses across it (Le s || Rle): the impedance stops
+            // rising at Re + Rle = speaker_top. Over the common denominator (Rle + Le s) D (s):
+            // z = Re (Rle + Le s) D + Le Rle s D + rm a1 s (Rle + Le s).
+            const double rle = highTop - re, a1 = w0 / q;
+            const auto times = [] (const std::vector<double>& x, const std::vector<double>& y)
+            {
+                std::vector<double> r (x.size() + y.size() - 1, 0.0);
+
+                for (size_t i = 0; i < x.size(); ++i)
+                    for (size_t j = 0; j < y.size(); ++j)
+                        r[i + j] += x[i] * y[j];
+
+                return r;
+            };
+            const auto coil = times ({ rle, le }, d);  // (Rle + Le s) D: 4 numbers
+            const auto parallel = times ({ 0.0, le * rle }, d);
+            const auto cone = times ({ 0.0, rm * a1 }, { rle, le });
+
+            for (size_t i = 0; i < 4; ++i)
+            {
+                nz[i] = re * coil[i] + parallel[i] + (i < cone.size() ? cone[i] : 0.0);
+                dz[i] = coil[i];
+            }
+        }
+
         std::vector<double> num, den;
 
         for (size_t i = 0; i < 4; ++i)
         {
             num.push_back ((k + 1) * nz[i]);
-            den.push_back (nz[i] + (i < 3 ? k * d[i] : 0.0));
+            den.push_back (nz[i] + k * dz[i]);
         }
 
         std::vector<double> b, a;
@@ -459,6 +579,44 @@ Power::Power (const Cfg& cfg, const BuildContext& ctx)
     supplyIdle = supplyV = plateV;
     supplyNoLoad = plateV + idleDraw * supplyOhms;
     supplyDecay = std::exp (-1.0 / (supplyOhms * supplyUf * 1e-6 * ctx.rate));
+
+    // A tube rectifier (rectifier_drop_v = its drop at 100 mA; 0 = silicon diodes, no drop of their own): the space
+    // charge limits its current (Child's law), so its drop grows as I^(2/3): drop = k I^(2/3). The capacitor then
+    // charges with the current that makes R i + k i^(2/3) equal to what is left (no-load voltage - V), only one way.
+    // plate_v stays the voltage at idle with silicon diodes, so the tube rectifier sits lower already at idle, as when
+    // the switch on a real amp is turned.
+    const double dropV = cfg.number ("rectifier_drop_v", 0.0);
+
+    if (dropV < 0 || dropV > 100)
+        throw PresetError ("power: rectifier_drop_v must be from 0 (silicon diodes) to 100, got " + juce::String (dropV));
+
+    rectK = dropV / std::pow (0.1, 2.0 / 3.0);
+
+    if (mains != 1)
+    {
+        // plate_v is the idle voltage at the normal mains: with the bias scaled by mains, the idle current there is the
+        // one at h = mains over mains^1.35.
+        double draw = 0.0;
+        tubes.shape (0.0, tubes.supply (mains), 0.0, 0.0, draw);
+        supplyNoLoad = (plateV + draw / std::pow (mains, pentodeEx) * supplyOhms) * mains;
+    }
+    supplyStep = 1.0 / (supplyUf * 1e-6 * ctx.rate);
+    hasSupply = supplyOhms > 0 || rectK > 0 || mains != 1;
+
+    // Start from where the supply settles at idle (h moves the tubes' current: the h^1.35 rule).
+    if (rectK > 0 || mains != 1)
+    {
+        for (int i = 0; i < 100; ++i)
+        {
+            tubes.shape (0.0, tubes.supply (supplyV / supplyIdle), 0.0, 0.0, settledDraw);
+            supplyV = supplyNoLoad - settledDraw * supplyOhms - rectK * std::pow (settledDraw, 2.0 / 3.0);
+        }
+
+        rectC = std::cbrt (settledDraw);
+    }
+
+    supplyStart = supplyV;
+    rectStart = rectC;
 
     // The preamp is fed from the same supply through decoupling filters (a resistor and a capacitor per node), so
     // its voltage follows the supply slowly. The gain stages in preamp_targets clip lower by that share.
@@ -526,7 +684,8 @@ void Power::reset() noexcept
     tremPhase = trem = 0.0;
     h = 1.0;
     supply = tubes.supply (1.0);
-    supplyV = supplyIdle;
+    supplyV = supplyStart;
+    rectC = rectStart;
     preampHeadroom = 1.0;
     otLambda = 0.0;
 }
@@ -534,7 +693,7 @@ void Power::reset() noexcept
 void Power::setHeadroom (double fromSag) noexcept
 {
     // The sag block's headroom times what the supply has left (always 1 without supply_ohms).
-    const double hh = supplyOhms > 0 ? fromSag * (supplyV / supplyIdle) : fromSag;
+    const double hh = hasSupply ? fromSag * (supplyV / supplyIdle) : fromSag;
 
     if (hh != h)
     {
@@ -547,8 +706,36 @@ void Power::stepSupply (double draw) noexcept
 {
     // C dV/dt = (V0 - V) / R - I, solved exactly over one sample with the tubes' current I held for it:
     // V moves towards V0 - I R with the time constant R C.
-    const double target = supplyNoLoad - draw * supplyOhms;
-    supplyV = target + (supplyV - target) * supplyDecay;
+    if (rectK > 0)
+    {
+        // The rectifier's current i for what is left: R c^3 + k c^2 = dv with c = i^(1/3) (rises with c: Newton from
+        // the last sample's c). Then one step of the capacitor (its time constant is milliseconds, a sample microseconds).
+        // The answer is never above sqrt (dv / k): starting there or below it (and kept there), Newton can not run away.
+        const double dv = supplyNoLoad - supplyV;
+        double i = 0.0;
+
+        if (dv > 0)
+        {
+            const double most = std::sqrt (dv / rectK);
+            double c = std::min (rectC > 0 ? rectC : most, most);
+
+            for (int k = 0; k < 6; ++k)
+            {
+                const double f = (supplyOhms * c + rectK) * c * c - dv;
+                c = std::min (most, std::max (1e-6, c - f / ((3 * supplyOhms * c + 2 * rectK) * c)));
+            }
+
+            rectC = c;
+            i = c * c * c;
+        }
+
+        supplyV += (i - draw) * supplyStep;
+    }
+    else
+    {
+        const double target = supplyNoLoad - draw * supplyOhms;
+        supplyV = target + (supplyV - target) * supplyDecay;
+    }
     preampHeadroom += preampCoeff * (supplyV / supplyIdle - preampHeadroom);
 
     if (supplyProbe != nullptr)
@@ -588,7 +775,7 @@ void Power::process (double* x, int n) noexcept
         if (shiftAmount != 0)
             nextShifts (v);
 
-        if (supplyOhms > 0)
+        if (hasSupply)
             stepSupply (draw);
 
         const double flux = nextFlux (y), out = (flux - otLambda) / otDt;
@@ -645,7 +832,7 @@ void Power::commitTried() noexcept
     if (shiftAmount != 0)
         nextShifts (triedU);
 
-    if (supplyOhms > 0)
+    if (hasSupply)
         stepSupply (triedDraw);
 
     otLambda = nextFlux (triedY);
@@ -661,7 +848,11 @@ juce::String Power::describe() const
            + juce::String (tubes.idleWatts, 1) + " W each), max about " + juce::String (juce::roundToInt (tubes.maxWatts)) + " W"
            + (supplyOhms > 0 ? ", supply " + juce::String (juce::roundToInt (supplyOhms)) + " ohm and " + juce::String (supplyUf, 0)
                                    + " uF (recovers in about " + juce::String (supplyOhms * supplyUf * 1e-3, 1) + " ms)"
-                             : juce::String());
+                             : juce::String())
+           + (hasSupply && (rectK > 0 || mains != 1) ? ", " + juce::String (juce::roundToInt (supplyStart)) + " V at idle (there "
+                                                           + juce::String (juce::roundToInt (settledDraw * 1000 / (2 * tubes.pairs)))
+                                                           + " mA each; the numbers before are at plate_v)"
+                                                     : juce::String());
 }
 
 //==============================================================================
@@ -934,6 +1125,9 @@ Feedback::Feedback (const Cfg& cfg, const BuildContext& ctx) : Block (cfg, { "am
 
         if (innerCfg.has ("oversample"))
             throw PresetError ("feedback: gain blocks inside the loop can not set 'oversample'. Set it on the feedback block");
+
+        if (innerCfg.flag ("invert", false))
+            throw PresetError ("feedback: a gain block inside the loop can not invert (the loop's solver needs every block to rise with its input)");
 
         if (kind == "eq")
             blocks.push_back (std::make_unique<EqBlock> (innerCfg, ctx));

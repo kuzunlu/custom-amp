@@ -74,13 +74,34 @@ Curve makeCustomCurve (double top, double topSoftness, double bottom, double bot
 
 struct TriodeInfo
 {
-    double plateV = 0, plateMa = 0, gain = 0;
+    double plateV = 0, plateMa = 0, gain = 0, cathodeV = 0;
+    double lowGain = 0;  // the gain far below a bypass capacitor's corner (= gain without one)
+    double followerV = 0;  // a cathode follower's cathode at rest
+    double top = 0;  // the grid swing where grid current starts (bias shift starts there)
 };
 
 // A preamp triode stage (Koren 1996 model + plate resistor load line). Input = grid swing in volts
 // around the bias point. Output = plate swing / small-signal gain, flipped upright.
-Curve makeTriodeCurve (const juce::String& tube, double plateV, double plateOhms, double biasV, TriodeInfo& info);
+// cathodeOhms > 0: the tube biases itself through its cathode resistor (the grid sits at 0 V; biasV is not used).
+// Without a bypass capacitor the resistor is in the table (its feedback lowers the gain at every frequency); with one
+// (bypassed) the table is the tube at the bias the resistor gives, and the capacitor is the gain block's job.
+Curve makeTriodeCurve (const juce::String& tube, double plateV, double plateOhms, double biasV, TriodeInfo& info,
+                       double cathodeOhms = 0, bool bypassed = false);
 juce::StringArray triodeNames();
+
+// The same stage as a circuit: the grid driven through source_ohms (with the tube's real grid current), a DC-coupled
+// cathode follower after the plate (its cathode resistor follower_ohms, plate supply follower_v), or a long-tailed pair
+// (tail_ohms > 0). Without any of them: the plain table above (bit for bit).
+struct TriodeSpec
+{
+    juce::String tube = "12AX7";
+    double plateV = 300, plateOhms = 100e3, biasV = -1.5, cathodeOhms = 0;
+    bool bypassed = false;
+    double sourceOhms = 0, followerOhms = 0, followerV = 0;
+    double tailOhms = 0, tailRestOhms = 0, otherPlateOhms = 0, tapOhms = 0;
+};
+
+Curve makeTriodeCurve (const TriodeSpec& spec, TriodeInfo& info);
 
 constexpr double pentodeEx = 1.35;
 
