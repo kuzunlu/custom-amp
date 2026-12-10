@@ -134,6 +134,19 @@ one idea. Each preset's `notes` explains the idea and gives the measurement behi
 | `original_swell_engine.json` | KT88s on cathode bias with a huge capacitor: chords swell, compress and breathe (0.2 s) | 3.9% / 11% / 14% |
 | `original_differential_violin.json` | A preamp of long-tailed pairs: smooth, nearly only odd harmonics, violin-like sustain | 17% / 23% / 30% |
 
+### Extreme amps
+
+Each pushes ONE quality as far as real parts allow, and its `notes` give the measurement that shows it (the test riff
+with the cab, or sines without it), against ordinary presets:
+
+| Preset | Extreme in | How | Measured |
+|---|---|---|---|
+| `extreme_tight.json` | Tight low end | 1-2.2 nF couplings, small bypass caps, twice the usual feedback, stiff supply | 40-120 Hz -23.8 dB of the sound (800-style -9.2) |
+| `extreme_glass.json` | Bright, clear clean | KT88s at 560 V, bright cap, strong feedback, bright speaker | 1.2% distortion at a hard pick (800-style 21%) |
+| `extreme_girth.json` | Huge low end | 47 nF couplings, full bypass, 47 nF bass cap, no feedback, big speaker resonance | 40-120 Hz -2.0 dB, the most of all |
+| `extreme_clear_gain.json` | High gain, clear chords | split-band: clean lows, the highs through long-tailed pairs | chord "mud" 30% at German-amp gain (German 45%) |
+| `extreme_wall.json` | Saturation and sustain | six stages, two cold clippers, rectifier sag | a note fading 45 dB stays within 0.1 dB (German -10.9) |
+
 ### Front panel
 
 ```json

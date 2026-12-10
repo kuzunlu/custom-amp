@@ -1,0 +1,48 @@
+{
+  "name": "Extreme: Tight",
+  "notes": "Designed here (2026-12-10) to be as TIGHT as real parts allow: palm mutes stop dead, low notes never smear, the low end is a punch, not a boom. HOW: every coupling capacitor in the preamp is tiny (1 nF and 2.2 nF instead of 22 nF: each cuts below 100-300 Hz BEFORE the next stage clips, and its bias shift recovers in about 1 ms, so the amp never 'chokes' after a chug); the cathode bypass capacitors are small (0.47 uF: less gain below a few hundred Hz); a 10k cold stage; strong negative feedback (47k into 4.7k: twice the usual) so the power stage and speaker cannot bloom in the lows, with the presence network turned up so the feedback leaves the highs alone; four EL34s on a stiff silicon supply (40 ohm into 200 uF) and a big transformer (its core saturates only below 20 Hz). THE CIRCUIT: V1 12AX7 (100k from 330 V, 2.7k with 0.47 uF); 1 nF into the treble peaker (470k with 470 pF) and the 1M log gain pot with 1 nF across its top half; V2 (100k, 1.5k with 0.47 uF); 1 nF, 470k with 470 pF, 470k into V3, a cold stage (100k, 10k unbypassed); 2.2 nF, 470k and 1M into V4 (100k from 360 V, 1.5k with 0.47 uF) DC-coupled to a cathode follower; the British tone stack (bass 3, mid 7); a master; a long-tailed pair; 4x EL34 at 470 V, -49.5 V, into 1700 ohm; a closed 4x12. Every tube stage INVERTS. All values are design choices. MEASURED (the test riff with the cab; dB of the whole sound): 40-120 Hz -23.8 dB (the 800-style amp -9.2, the German high-gain -12.1): by far the least low end of all the presets; 1.5-4 kHz -1.6 dB (the 800-style -4.7).",
+  "panel": [
+    { "label": "Gate", "block": "gate", "setting": "threshold_db", "range": [-80, -30] },
+    { "label": "Gain", "block": "gain_pot", "setting": "volume", "range": [0, 10] },
+    { "label": "Bass", "block": "tone", "setting": "bass" },
+    { "label": "Middle", "block": "tone", "setting": "mid" },
+    { "label": "Treble", "block": "tone", "setting": "treble" },
+    { "label": "Presence", "block": "nfb", "setting": "presence", "range": [0, 10] },
+    { "label": "Master", "block": "master", "setting": "level_db", "range": [-40, 0] }
+  ],
+  "chain": [
+    { "type": "gate", "id": "gate", "threshold_db": -55, "hysteresis_db": 3, "hold_ms": 15, "release_ms": 30, "apply_after": "v4" },
+    { "type": "gain", "id": "v1", "curve": "triode", "tube": "12AX7", "plate_v": 330, "plate_ohms": 100e3, "cathode_ohms": 2700, "cathode_uf": 0.47,
+      "plate_volts": true, "invert": true, "coupling_nf": 0, "source_ohms": 68e3 },
+    { "type": "tonestack", "id": "gain_pot", "style": "peaker_gain", "volume": 7, "source_ohms": 39e3, "load_ohms": 1e9,
+      "parts": { "C1": 1e-9, "R4": 470e3, "C4": 470e-12, "R2": 1e6, "C2": 1e-9, "C3": 149e-12 } },
+    { "type": "gain", "id": "v2", "curve": "triode", "tube": "12AX7", "plate_v": 330, "plate_ohms": 100e3, "cathode_ohms": 1500, "cathode_uf": 0.47,
+      "plate_volts": true, "invert": true, "coupling_nf": 0, "source_ohms": 145e3, "bias_shift": 1, "shift_attack_ms": 13, "shift_release_ms": 1.5 },
+    { "type": "tonestack", "id": "peaker", "style": "peaker", "source_ohms": 38e3, "load_ohms": 1e9,
+      "parts": { "C1": 1e-9, "R4": 470e3, "C4": 470e-12, "R2": 470e3, "C3": 25e-12 } },
+    { "type": "gain", "id": "v3_cold", "curve": "triode", "tube": "12AX7", "plate_v": 330, "plate_ohms": 100e3, "cathode_ohms": 10e3,
+      "plate_volts": true, "invert": true, "coupling_nf": 0, "source_ohms": 255e3, "bias_shift": 1, "shift_attack_ms": 1.2, "shift_release_ms": 1 },
+    { "type": "tonestack", "id": "divider", "style": "peaker", "source_ohms": 90e3, "load_ohms": 1e9,
+      "parts": { "C1": 2.2e-9, "R4": 470e3, "C4": 0, "R2": 1e6, "C3": 149e-12 } },
+    { "type": "gain", "id": "v4", "curve": "triode", "tube": "12AX7", "plate_v": 360, "plate_ohms": 100e3, "cathode_ohms": 1500, "cathode_uf": 0.47,
+      "follower_ohms": 100e3, "follower_v": 360, "plate_volts": true, "invert": true, "coupling_nf": 0, "source_ohms": 330e3,
+      "bias_shift": 1, "shift_attack_ms": 1.2, "shift_release_ms": 3.3 },
+    { "type": "tonestack", "id": "tone", "style": "british", "treble": 6, "mid": 7, "bass": 3, "source_ohms": 360 },
+    { "type": "eq", "id": "master", "level_db": -26 },
+    {
+      "type": "feedback", "id": "nfb", "amount": 0.1062, "presence": 7, "feed_ohms": 47e3, "shunt_ohms": 4.7e3, "presence_nf": 100,
+      "presence_pot_ohms": 22e3,
+      "chain": [
+        { "type": "gain", "id": "pi", "curve": "triode", "tube": "12AX7", "plate_v": 420, "plate_ohms": 82e3, "other_plate_ohms": 100e3,
+          "tail_ohms": 470, "tail_rest_ohms": 14.27e3, "tap_ohms": 4.27e3, "source_ohms": 33e3, "plate_volts": true,
+          "coupling_nf": 22, "grid_ohms": 1e6, "bias_shift": 1, "shift_attack_ms": 0.7 },
+        { "type": "power", "id": "pa", "tube": "EL34", "plate_v": 470, "screen_v": 468, "bias_v": -49.5, "raa_ohms": 1700, "pairs": 2,
+          "coupling_nf": 22, "grid_ohms": 277e3, "supply_ohms": 40, "supply_uf": 200,
+          "preamp_targets": ["v1", "v2", "v3_cold", "v4", "pi"], "preamp_filter_ms": 300, "transformer_low_hz": 10.6, "transformer_sat_hz": 20,
+          "speaker_hz": 100, "speaker_peak": 3.125, "speaker_q": 2, "speaker_rise_hz": 2069, "speaker_top": 3.625,
+          "bias_shift": 1, "shift_attack_ms": 1.3 }
+      ]
+    },
+    { "type": "ir", "file": "audio/fake_4x12.wav" }
+  ]
+}

@@ -322,6 +322,16 @@ commit. (Checked: a 0.1 dB change of brit_800's master shows as -43 dB, so it fa
   back in 0.3 s; Breath = the capacitor), Differential Violin (three 12AX7 long-tailed pairs as the preamp: 3rd harmonic
   -15.7 dB, 2nd -33.8; played very hard the 27k tails make them clip a little lopsided). Demos 100-116 in out/examples
   (each rebuilt amp OLD / REBUILT, then the originals).
+- **Extreme amps** (2026-12-10, `presets/extreme_*.json`, the user: "presets that are extreme like extremely tight,
+  extremely bright clear, girthy low end and such"): one quality each, designed from real parts, measured with
+  `extreme_test.py` / `sustain.py` in the scratchpad against brit_800, german_high_gain and us_modern_high_gain: Tight
+  (40-120 Hz -23.8 dB of the riff with the cab; 800-style -9.2), Glass (1.2% harmonics at 0.5 V, no compression), Girth
+  (40-120 Hz -2.0 dB, the most), Clear Gain (split-band: a clean low band through a gently driven pair, the high band through
+  two hard-driven pairs, summed; a major third's "mud", the energy that is no harmonic of either note, 29.9% at 37.7%
+  harmonics, German 44.9% at 38.5%: 0.79 mud per distortion against 1.17; its first version, pairs with pre- and
+  de-emphasis, was no clearer per distortion (1.41) and was replaced; the price: low notes stay dynamic), Wall (six stages,
+  two cold clippers, rectifier sag: a note fading 45 dB over 3 s comes out -0.1 dB; German -10.9). A "how soon does a quiet
+  note recover after a loud chug" test showed 0 dB for every high-gain preset (they are all saturated): not a useful test.
 - **Tone stack styles `modern` and `bright_gain`** (2026-12-01): `modern` = circuit `fmv_presence`: fmv with the trace's
   red-channel values (680p, 20n, 20n, 220k, 1M, 25k, 47k) plus the PRESENCE network from the treble wiper to ground (R5
   22k, C4 3n, R6 25k x presence, linear, no taper setting): in modern mode the amp has no global feedback, so presence is in

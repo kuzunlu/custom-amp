@@ -1,0 +1,36 @@
+{
+  "name": "Extreme: Glass (bright, clear clean)",
+  "notes": "Designed here (2026-12-10) to be as BRIGHT, CLEAR and CLEAN as real parts allow: every pick attack and string detail, no grit even when you dig in. HOW: huge headroom everywhere (the preamp on 400 V, a low-gain 12AT7 as the second stage, four KT88s at 560 V able to give over 200 W, so the power stage is nowhere near clipping); a bright capacitor (470 pF) across the volume pot, the American tone stack (250 pF treble capacitor, 100k slope) with the treble up and the mids down; strong negative feedback (47k into 4.7k) to keep the power stage linear and the bass firm; a solid-state rectifier with a big capacitor (no sag); a huge transformer; a light, bright speaker (its impedance rising from 1.2 kHz). THE CIRCUIT: V1 12AX7 (100k from 400 V, 1.5k with 25 uF); the American tone stack driven from the plate (Treble 250k log, Bass 250k log, Mid 10k log); the 1M volume with 470 pF; V2 12AT7 (100k from 400 V, 820 ohm with 25 uF); 220k into 220k; a 12AT7 long-tailed pair (82k / 100k from 500 V, 470 ohm, 22k, feedback into 100 ohm); 4x KT88 at 560 V, -66 V (52 mA each, 70% in our model), into 2k. Every tube stage INVERTS. All values are design choices. MEASURED (no cab): a 220 Hz note at 0.5 V has 1.2% harmonics (the 800-style amp 20.9%); its output rises exactly the 20 dB its input does from 0.05 to 0.5 V (no compression at all); a major third: 1.6% energy outside the two notes' harmonics (high-gain amps 44-49%). On the test riff with the cab: 1.5-4 kHz -2.6 dB and 4-10 kHz -12.1 dB of the whole sound (the 800-style -4.7 and -15.2).",
+  "panel": [
+    { "label": "Volume", "block": "vol", "setting": "volume", "range": [0, 10] },
+    { "label": "Treble", "block": "tone", "setting": "treble" },
+    { "label": "Middle", "block": "tone", "setting": "mid" },
+    { "label": "Bass", "block": "tone", "setting": "bass" }
+  ],
+  "chain": [
+    { "type": "gain", "id": "v1", "curve": "triode", "tube": "12AX7", "plate_v": 400, "plate_ohms": 100e3, "cathode_ohms": 1500, "cathode_uf": 25,
+      "plate_volts": true, "invert": true, "coupling_nf": 0, "source_ohms": 34e3 },
+    { "type": "tonestack", "id": "tone", "style": "american", "parts": { "C1": 250e-12, "C2": 100e-9, "C3": 47e-9, "R1": 250e3, "R2": 250e3, "R3": 10e3, "R4": 100e3 },
+      "treble_taper": "log", "mid_taper": "log", "treble": 8, "mid": 3, "bass": 4, "source_ohms": 38e3, "load_ohms": 1e6 },
+    { "type": "tonestack", "id": "vol", "style": "peaker_gain", "volume": 3, "source_ohms": 60e3, "load_ohms": 1e9,
+      "parts": { "C1": 1e-6, "R4": 0, "C4": 0, "R2": 1e6, "C2": 470e-12, "C3": 40e-12 } },
+    { "type": "gain", "id": "v2", "curve": "triode", "tube": "12AT7", "plate_v": 400, "plate_ohms": 100e3, "cathode_ohms": 820, "cathode_uf": 25,
+      "plate_volts": true, "invert": true, "coupling_nf": 0, "source_ohms": 100e3 },
+    { "type": "tonestack", "id": "mixer", "style": "peaker", "source_ohms": 30e3, "load_ohms": 1e9,
+      "parts": { "C1": 47e-9, "R4": 220e3, "C4": 0, "R2": 220e3, "C3": 0 } },
+    {
+      "type": "feedback", "id": "nfb", "amount": 0.1147,
+      "chain": [
+        { "type": "gain", "id": "pi", "curve": "triode", "tube": "12AT7", "plate_v": 500, "plate_ohms": 82e3, "other_plate_ohms": 100e3,
+          "tail_ohms": 470, "tail_rest_ohms": 22.1e3, "tap_ohms": 100, "source_ohms": 120e3, "plate_volts": true,
+          "coupling_nf": 47, "grid_ohms": 2e6, "bias_shift": 1, "shift_attack_ms": 5.6 },
+        { "type": "power", "id": "pa", "tube": "KT88", "plate_v": 560, "bias_v": -66, "raa_ohms": 2000, "pairs": 2,
+          "coupling_nf": 100, "grid_ohms": 265e3, "supply_ohms": 30, "supply_uf": 150, "preamp_targets": ["v1", "v2", "pi"],
+          "preamp_filter_ms": 100, "transformer_low_hz": 5, "transformer_sat_hz": 15,
+          "speaker_hz": 110, "speaker_peak": 3, "speaker_q": 2, "speaker_rise_hz": 1200, "speaker_top": 5,
+          "bias_shift": 1, "shift_attack_ms": 4.5 }
+      ]
+    },
+    { "type": "ir", "file": "audio/fake_4x12.wav" }
+  ]
+}

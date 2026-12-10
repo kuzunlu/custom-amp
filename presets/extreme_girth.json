@@ -1,0 +1,40 @@
+{
+  "name": "Extreme: Girth (huge low end)",
+  "notes": "Designed here (2026-12-10) for as much GIRTH as real parts allow: a huge, wide, physical low end under high gain. HOW: big coupling capacitors (47 nF) and full cathode bypass capacitors (25 uF) so no stage loses its lows; a cold clipper whose 1 nF plate capacitor rounds the top end; a tone stack with twice the usual bass capacitor (47 nF) and a low slope resistor (22k: fuller low mids); NO negative feedback, so the speaker's resonance (a big closed 4x12 at 75 Hz, 6 times its rated impedance) pushes the power stage's lows up; four KT88s at 500 V (they keep their lows when driven); a stiff supply with a big capacitor (60 ohm, 220 uF: the bass does not sag away); a huge transformer (its winding passes 4 Hz, its core saturates only below 12 Hz). THE CIRCUIT: V1 12AX7 (100k from 360 V, 1.5k with 25 uF); 47 nF into the 1M log gain pot; V2 (100k, 1.5k with 25 uF); 47 nF, 470k and 1M into V3, the cold clipper (100k from 360 V, 39k unbypassed, 1 nF across its plate resistor); 47 nF, 330k and 220k into V4 (220k from 380 V, 1.8k with 25 uF) DC-coupled to a cathode follower; the British tone stack with 47 nF bass capacitor and 22k slope (bass 8, mid 6, treble 4); a master; a long-tailed pair; 4x KT88 at 500 V, -58 V (50 mA each in our model), into 2k. Every tube stage INVERTS. All values are design choices. MEASURED (the test riff with the cab): 40-120 Hz -2.0 dB of the whole sound, the most of all the presets (the 800-style amp -9.2, the German high-gain -12.1, the rectifier-style -2.8); a note fading 45 dB over 3 s keeps its level (+0.4 dB).",
+  "panel": [
+    { "label": "Gate", "block": "gate", "setting": "threshold_db", "range": [-80, -30] },
+    { "label": "Gain", "block": "gain_pot", "setting": "volume", "range": [0, 10] },
+    { "label": "Bass", "block": "tone", "setting": "bass" },
+    { "label": "Middle", "block": "tone", "setting": "mid" },
+    { "label": "Treble", "block": "tone", "setting": "treble" },
+    { "label": "Master", "block": "master", "setting": "level_db", "range": [-40, 0] }
+  ],
+  "chain": [
+    { "type": "gate", "id": "gate", "threshold_db": -55, "hysteresis_db": 3, "hold_ms": 40, "release_ms": 80, "apply_after": "v4" },
+    { "type": "gain", "id": "v1", "curve": "triode", "tube": "12AX7", "plate_v": 360, "plate_ohms": 100e3, "cathode_ohms": 1500, "cathode_uf": 25,
+      "plate_volts": true, "invert": true, "coupling_nf": 0, "source_ohms": 68e3 },
+    { "type": "tonestack", "id": "gain_pot", "style": "peaker_gain", "volume": 6, "source_ohms": 38e3, "load_ohms": 1e9,
+      "parts": { "C1": 47e-9, "R4": 0, "C4": 0, "R2": 1e6, "C2": 0, "C3": 149e-12 } },
+    { "type": "gain", "id": "v2", "curve": "triode", "tube": "12AX7", "plate_v": 360, "plate_ohms": 100e3, "cathode_ohms": 1500, "cathode_uf": 25,
+      "plate_volts": true, "invert": true, "coupling_nf": 0, "source_ohms": 150e3, "bias_shift": 1, "shift_attack_ms": 600, "shift_release_ms": 70 },
+    { "type": "tonestack", "id": "divider", "style": "peaker", "source_ohms": 38e3, "load_ohms": 1e9,
+      "parts": { "C1": 47e-9, "R4": 470e3, "C4": 0, "R2": 1e6, "C3": 7.6e-12 } },
+    { "type": "gain", "id": "v3_cold", "curve": "triode", "tube": "12AX7", "plate_v": 360, "plate_ohms": 100e3, "cathode_ohms": 39e3,
+      "plate_volts": true, "invert": true, "coupling_nf": 0, "source_ohms": 337e3, "bias_shift": 1, "shift_attack_ms": 24, "shift_release_ms": 70,
+      "post": [ { "kind": "lowpass1", "freq": 1630 } ] },
+    { "type": "gain", "id": "v4", "curve": "triode", "tube": "12AX7", "plate_v": 380, "plate_ohms": 220e3, "cathode_ohms": 1800, "cathode_uf": 25,
+      "follower_ohms": 100e3, "follower_v": 380, "plate_volts": true, "invert": true, "coupling_nf": 47, "grid_ohms": 428e3, "drive_db": -2.2,
+      "source_ohms": 295e3, "bias_shift": 1, "shift_attack_ms": 23, "pre": [ { "kind": "lowpass1", "freq": 4400 } ] },
+    { "type": "tonestack", "id": "tone", "style": "british", "parts": { "C2": 47e-9, "R4": 22e3 }, "treble": 4, "mid": 6, "bass": 8, "source_ohms": 600 },
+    { "type": "eq", "id": "master", "level_db": -26 },
+    { "type": "gain", "id": "pi", "curve": "triode", "tube": "12AX7", "plate_v": 420, "plate_ohms": 82e3, "other_plate_ohms": 100e3,
+      "tail_ohms": 470, "tail_rest_ohms": 14.7e3, "tap_ohms": 0, "source_ohms": 33e3, "plate_volts": true,
+      "coupling_nf": 47, "grid_ohms": 1e6, "bias_shift": 1, "shift_attack_ms": 1.6 },
+    { "type": "power", "id": "pa", "tube": "KT88", "plate_v": 500, "bias_v": -58, "raa_ohms": 2000, "pairs": 2,
+      "coupling_nf": 100, "grid_ohms": 265e3, "supply_ohms": 60, "supply_uf": 220,
+      "preamp_targets": ["v1", "v2", "v3_cold", "v4", "pi"], "preamp_filter_ms": 300, "transformer_low_hz": 4, "transformer_sat_hz": 12,
+      "speaker_hz": 75, "speaker_peak": 6, "speaker_q": 2.2, "speaker_rise_hz": 2500, "speaker_top": 3.6,
+      "bias_shift": 1, "shift_attack_ms": 4.5 },
+    { "type": "ir", "file": "audio/fake_4x12.wav" }
+  ]
+}

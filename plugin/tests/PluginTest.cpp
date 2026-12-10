@@ -944,6 +944,8 @@ int main (int argc, char* argv[])
                                                        { "original_octave_mirror.json", 6 }, { "original_starved_choir.json", 6 },
                                                        { "original_little_iron.json", 5 }, { "original_swell_engine.json", 7 },
                                                        { "original_differential_violin.json", 6 },
+                                                       { "extreme_tight.json", 7 }, { "extreme_glass.json", 4 }, { "extreme_girth.json", 6 },
+                                                       { "extreme_clear_gain.json", 8 }, { "extreme_wall.json", 8 },
                                                        { "instrument_bass.json", 6 }, { "instrument_cello.json", 6 },
                                                        { "instrument_bowed_sitar.json", 7 }, { "instrument_bell_strings.json", 6 },
                                                        { "instrument_talking_guitar.json", 7 }, { "instrument_overtone_singer.json", 7 }, { "effect_strings.json", 4 },

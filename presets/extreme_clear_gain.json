@@ -1,0 +1,306 @@
+{
+  "name": "Extreme: Clear Gain (high gain, clear chords)",
+  "notes": "Designed here (2026-12-10) for HIGH GAIN that stays CLEAR on chords: you can hear the strings of a chord instead of a wall of mud. Mud is intermodulation: when notes go through clipping together they make new tones at sums and differences of their frequencies, mostly NOT in tune with the chord, and the low notes make most of it. HOW: SPLIT-BAND distortion. After the first stage two RC networks split the signal at about 250 Hz: the LOW band (two 1st-order low-passes, -12 dB) goes through a long-tailed pair driven gently, so it stays nearly clean and makes almost no mud; the HIGH band (a tight 2.2 nF coupling, the treble peaker and gain pot, a 300 Hz high-pass) goes through two long-tailed pairs driven hard (they clip evenly: little even-order mud) with a 3 kHz low-pass after them; the two bands are added. All the band stages are long-tailed pairs, so both bands keep the same polarity and add up at the crossover. The Lows knob sets the clean low band. THE CIRCUIT: V1 12AX7 (100k from 330 V, 2.7k with 22 uF); the split; three 12AX7 long-tailed pairs (100k and 100k from 300 V, 1.5k and 27k), the high band's two with 2.2 nF, 1M with 220 pF and 150k between them; the British tone stack; a master; a long-tailed pair; 4x EL34 at 470 V, -49.5 V, light feedback with presence. All values are design choices. MEASURED (no cab): a 220 Hz note at 0.5 V 37.7% harmonics (the German high-gain preset 38.5%: the same gain), a major third (A2 + C#3, 0.25 V each) 29.9% mud, the energy that is not a harmonic of either note (German 44.9%, the rectifier-style 43.9%): mud per distortion 0.79 against 1.17 and 1.53. A first version without the split (pairs only, pre- and de-emphasis) was no clearer per distortion than the others (1.41): removed. THE PRICE: the fundamentals of low notes (under about 250 Hz) stay in the clean band, so low notes keep their dynamics instead of sustaining: a 196 Hz note fading 15 dB comes out 8.4 dB lower (the German high-gain preset 0.3 dB).",
+  "panel": [
+    {
+      "label": "Gate",
+      "block": "gate",
+      "setting": "threshold_db",
+      "range": [
+        -80,
+        -30
+      ]
+    },
+    {
+      "label": "Gain",
+      "block": "gain_pot",
+      "setting": "volume",
+      "range": [
+        0,
+        10
+      ]
+    },
+    {
+      "label": "Lows",
+      "block": "bands",
+      "setting": "paths.0.level_db",
+      "range": [
+        -20,
+        6
+      ]
+    },
+    {
+      "label": "Bass",
+      "block": "tone",
+      "setting": "bass"
+    },
+    {
+      "label": "Middle",
+      "block": "tone",
+      "setting": "mid"
+    },
+    {
+      "label": "Treble",
+      "block": "tone",
+      "setting": "treble"
+    },
+    {
+      "label": "Presence",
+      "block": "nfb",
+      "setting": "presence",
+      "range": [
+        0,
+        10
+      ]
+    },
+    {
+      "label": "Master",
+      "block": "master",
+      "setting": "level_db",
+      "range": [
+        -40,
+        0
+      ]
+    }
+  ],
+  "chain": [
+    {
+      "type": "gate",
+      "id": "gate",
+      "threshold_db": -55,
+      "hysteresis_db": 3,
+      "hold_ms": 20,
+      "release_ms": 40,
+      "apply_after": "v1"
+    },
+    {
+      "type": "gain",
+      "id": "v1",
+      "curve": "triode",
+      "tube": "12AX7",
+      "plate_v": 330,
+      "plate_ohms": 100000.0,
+      "cathode_ohms": 2700,
+      "cathode_uf": 22,
+      "plate_volts": true,
+      "invert": true,
+      "coupling_nf": 0,
+      "source_ohms": 68000.0
+    },
+    {
+      "type": "split",
+      "id": "bands",
+      "paths": [
+        {
+          "chain": [
+            {
+              "type": "eq",
+              "id": "low_split",
+              "bands": [
+                {
+                  "kind": "lowpass1",
+                  "freq": 250
+                },
+                {
+                  "kind": "lowpass1",
+                  "freq": 250
+                }
+              ],
+              "level_db": -12
+            },
+            {
+              "type": "gain",
+              "id": "low_pair",
+              "curve": "triode",
+              "tube": "12AX7",
+              "plate_v": 300,
+              "plate_ohms": 100000.0,
+              "other_plate_ohms": 100000.0,
+              "tail_ohms": 1500,
+              "tail_rest_ohms": 27000.0,
+              "tap_ohms": 0,
+              "source_ohms": 100000.0,
+              "plate_volts": true,
+              "coupling_nf": 0,
+              "bias_shift": 1,
+              "shift_attack_ms": 30,
+              "shift_release_ms": 2.5,
+              "post": [
+                {
+                  "kind": "lowpass1",
+                  "freq": 400
+                }
+              ]
+            }
+          ],
+          "level_db": 0
+        },
+        {
+          "chain": [
+            {
+              "type": "tonestack",
+              "id": "gain_pot",
+              "style": "peaker_gain",
+              "volume": 8,
+              "source_ohms": 39000.0,
+              "load_ohms": 1000000000.0,
+              "parts": {
+                "C1": 2.2e-09,
+                "R4": 470000.0,
+                "C4": 1e-09,
+                "R2": 1000000.0,
+                "C2": 1e-09,
+                "C3": 2e-11
+              }
+            },
+            {
+              "type": "eq",
+              "id": "high_split",
+              "bands": [
+                {
+                  "kind": "highpass1",
+                  "freq": 300
+                }
+              ]
+            },
+            {
+              "type": "gain",
+              "id": "pair1",
+              "curve": "triode",
+              "tube": "12AX7",
+              "plate_v": 300,
+              "plate_ohms": 100000.0,
+              "other_plate_ohms": 100000.0,
+              "tail_ohms": 1500,
+              "tail_rest_ohms": 27000.0,
+              "tap_ohms": 0,
+              "source_ohms": 150000.0,
+              "plate_volts": true,
+              "coupling_nf": 0,
+              "bias_shift": 1,
+              "shift_attack_ms": 30,
+              "shift_release_ms": 2.5
+            },
+            {
+              "type": "tonestack",
+              "id": "peaker",
+              "style": "peaker",
+              "source_ohms": 50000.0,
+              "load_ohms": 1000000000.0,
+              "parts": {
+                "C1": 2.2e-09,
+                "R4": 1000000.0,
+                "C4": 2.2e-10,
+                "R2": 150000.0,
+                "C3": 2e-11
+              }
+            },
+            {
+              "type": "gain",
+              "id": "pair2",
+              "curve": "triode",
+              "tube": "12AX7",
+              "plate_v": 300,
+              "plate_ohms": 100000.0,
+              "other_plate_ohms": 100000.0,
+              "tail_ohms": 1500,
+              "tail_rest_ohms": 27000.0,
+              "tap_ohms": 0,
+              "source_ohms": 150000.0,
+              "plate_volts": true,
+              "coupling_nf": 0,
+              "bias_shift": 1,
+              "shift_attack_ms": 3,
+              "shift_release_ms": 2.5,
+              "post": [
+                {
+                  "kind": "lowpass1",
+                  "freq": 3000
+                }
+              ]
+            }
+          ],
+          "level_db": 0
+        }
+      ]
+    },
+    {
+      "type": "tonestack",
+      "id": "tone",
+      "style": "british",
+      "treble": 6,
+      "mid": 6,
+      "bass": 6,
+      "source_ohms": 50000.0
+    },
+    {
+      "type": "eq",
+      "id": "master",
+      "level_db": -20
+    },
+    {
+      "type": "feedback",
+      "id": "nfb",
+      "amount": 0.0525,
+      "presence": 5,
+      "feed_ohms": 100000.0,
+      "shunt_ohms": 4700.0,
+      "presence_nf": 100,
+      "presence_pot_ohms": 22000.0,
+      "chain": [
+        {
+          "type": "gain",
+          "id": "pi",
+          "curve": "triode",
+          "tube": "12AX7",
+          "plate_v": 420,
+          "plate_ohms": 82000.0,
+          "other_plate_ohms": 100000.0,
+          "tail_ohms": 470,
+          "tail_rest_ohms": 14490.0,
+          "tap_ohms": 4490.0,
+          "source_ohms": 33000.0,
+          "plate_volts": true,
+          "coupling_nf": 22,
+          "grid_ohms": 1000000.0,
+          "bias_shift": 1,
+          "shift_attack_ms": 0.7
+        },
+        {
+          "type": "power",
+          "id": "pa",
+          "tube": "EL34",
+          "plate_v": 470,
+          "screen_v": 468,
+          "bias_v": -49.5,
+          "raa_ohms": 1700,
+          "pairs": 2,
+          "coupling_nf": 22,
+          "grid_ohms": 277000.0,
+          "supply_ohms": 60,
+          "supply_uf": 100,
+          "preamp_targets": [
+            "v1",
+            "pair1",
+            "pair2",
+            "pi"
+          ],
+          "preamp_filter_ms": 300,
+          "transformer_low_hz": 10.6,
+          "transformer_sat_hz": 30,
+          "speaker_hz": 100,
+          "speaker_peak": 3.125,
+          "speaker_q": 2,
+          "speaker_rise_hz": 2069,
+          "speaker_top": 3.625,
+          "bias_shift": 1,
+          "shift_attack_ms": 1.3
+        }
+      ]
+    },
+    {
+      "type": "ir",
+      "file": "audio/fake_4x12.wav"
+    }
+  ]
+}
