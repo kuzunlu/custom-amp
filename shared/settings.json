@@ -272,6 +272,16 @@
           "short": "The first filter capacitor of the power supply: how fast the sag comes and goes.",
           "tooltip": "The supply voltage falls and recovers with the time constant Supply resistance x Filter capacitor (for example 250 ohm x 47 uF = 12 ms). A small capacitor makes the sag fast and 'spongy'; a big one makes the supply steadier. Typical first capacitors: 32-100 uF. Only matters when Supply resistance is above 0. (A real supply is also recharged only at the peaks of the mains, 100 or 120 times a second; that ripple is left out.)"
         },
+        "cathode_ohms": {
+          "label": "Cathode resistor", "type": "number", "unit": "ohm", "min": 0, "max": 2000, "default": 0,
+          "short": "Cathode bias: the resistor all the power tubes' cathodes share. 0 = fixed bias (Bias voltage).",
+          "tooltip": "Many class A and smaller amps bias their power tubes this way: the cathodes go to ground through one resistor, the grids return to ground, so the tubes' own current lifts the cathodes and sets the bias (leave Bias voltage out). With a capacitor across it (Cathode capacitor), the bias stays put for the notes but moves colder after you play hard for a while (the capacitor charges): the amp 'breathes' and compresses, the classic cathode-biased feel. The plates and screens lose the cathode's voltage. Example: four EL84s on 47-50 ohm sit at about 10 V. Only the plate current flows through it here (no screen current), so the bias comes out a little hotter than in a real amp."
+        },
+        "cathode_uf": {
+          "label": "Cathode capacitor", "type": "number", "unit": "uF", "min": 0, "max": 1000, "default": 0, "scale": "log",
+          "short": "The capacitor across the power tubes' cathode resistor (uF). 0 = none.",
+          "tooltip": "Usually 100-250 uF. Its time constant with the resistor (for example 50 ohm x 250 uF = 12.5 ms) sets how fast the bias follows your playing. Without it the cathode follows every note (strong local feedback: cleaner, less gain). Needs Cathode resistor."
+        },
         "rectifier_drop_v": {
           "label": "Tube rectifier", "type": "number", "unit": "V", "min": 0, "max": 60, "default": 0,
           "short": "A tube rectifier: its voltage drop at 100 mA. 0 = silicon diodes (no drop of their own).",
@@ -353,9 +363,13 @@
             "top_boost": "The 60s British 'top boost' circuit (chime amps with EL84s): the same circuit without a mid knob. C1 50 pF, C2 22 nF, C3 22 nF, treble 1M log, bass 1M log, slope 100k, and a fixed 10k where the mid pot would be (that value is a guess: check the schematic). Bright and jangly, strong treble range.",
             "modern": "The American circuit as in a modern 100 W high-gain amp's lead channel (from a hand-traced schematic of a 2-channel 'rectifier' head): C1 680 pF, C2 20 nF, C3 20 nF, treble 220k, bass 1M, mid 25k, slope 47k, plus its PRESENCE network from the treble pot's wiper to ground (22k, 3 nF and a 25k presence pot). Has a fourth knob: Presence.",
             "bright_gain": "NOT a tone stack: a gain (volume) pot between two tubes with a bright capacitor from its top to its wiper, as in a modern high-gain amp's lead channel (hand-traced schematic): the coupling capacitor 20 nF, 2M2 to ground, the 1M audio pot with 1 nF across its top half, the 470k grid stopper and the next tube's input capacitance (125 pF, mostly its Miller part). One knob: Volume. Turned down, the bright capacitor lets the treble past the pot: a big treble boost at low gain, almost none at full gain, as on the real amp. Set Source resistance to the driving tube's output resistance (about 58k for a 12AX7 with 220k).",
+            "peaker_gain": "NOT a tone stack: the gain pot of the 800-style British amps (the 2203 drawing): the coupling capacitor 22 nF, then the 'treble peaker' 470k with 470 pF across it in series, then the 1M audio pot with 1 nF across its top half, its wiper straight to the next grid (about 25 pF). The 470k loses half the signal at low frequencies, the 470 pF lets the highs past it: a bright, cutting boost above about 700 Hz before the next stage clips. One knob: Volume. Set Source resistance to the driving tube's output resistance (a 12AX7 with 100k and a bypassed cathode: about 39k).",
+            "peaker": "NOT a tone stack: the same 'treble peaker' between two tubes, without a pot (the 2203 between V1b and V2a): 22 nF, 470k with 470 pF across it, 470k to ground at the next grid, its input capacitance (103 pF for a 12AX7 with an 820 ohm unbypassed cathode). About -6 dB at low frequencies, nearly 0 dB above a few kHz. No knobs.",
+            "vox": "The treble and bass circuit of the 60s British EL84 amp with 'top boost', from its maker's service drawings (1971 and 1974): 50 pF into the 1M log treble pot, 100k from the input to the joint of two 22 nF capacitors, and the 1M log BASS pot wired as a real pot (its ends at the treble pot's bottom and at ground, its wiper at the second 22 nF), with 10k from there to ground. Bass and treble only. (The older 'top_boost' style wired the bass pot as a variable resistor, as in the British and American 3-knob circuits: not like the drawings.)",
+            "vox_cut": "NOT a tone stack: the same amp's Cut control, a 250k log pot (used as a variable resistor) and 4.7 nF between the two power tubes' grid lines, after the phase inverter. One knob: Cut (10 = the most treble taken away). Set Source resistance to the phase inverter's plate output resistance (a 12AX7 with 100k: about 45k) and Load to the power tubes' grid resistors (220k).",
             "james": "The 'James' bass/treble circuit (a passive Baxandall, as in many hi-fi and some guitar amps): bass and treble only, both 1M log pots. FLAT with both knobs at 5 (it then loses about 21 dB); bass +-15 dB at 40 Hz, treble +18/-15 dB at 8 kHz, and 1 kHz hardly moves. The part values are a design for this plugin, not copied from one amp."
           },
-          "circuits": { "british": "fmv", "american": "fmv", "top_boost": "fmv", "james": "james", "modern": "fmv_presence", "bright_gain": "volume" },
+          "circuits": { "british": "fmv", "american": "fmv", "top_boost": "fmv", "james": "james", "modern": "fmv_presence", "bright_gain": "volume", "peaker_gain": "volume_peaker", "peaker": "volume_peaker", "vox": "vox", "vox_cut": "cut" },
           "short": "Which circuit and set of part values to start from.",
           "tooltip": "The starting circuit and part values. Any single part can then be changed with 'Parts'. The top_boost and james styles have no mid knob: setting 'mid' with them is an error. The values are from common published schematics; check them against the schematic of the exact amp you want to copy."
         },
@@ -391,6 +405,31 @@
               "R3": "Grid stopper from the wiper to the next tube's grid (ohms). With C3 it cuts the highest treble.",
               "C3": "The next tube's input capacitance (farads): its grid-to-cathode capacitance plus the Miller part (grid-to-plate capacitance x (1 + its gain)). A 12AX7 with a bypassed cathode: about 100-130 pF."
             },
+            "vox": {
+              "C1": "Treble capacitor into the treble pot (farads, e.g. 50e-12 = 50 pF).",
+              "C2": "Capacitor from the treble pot's bottom to the middle joint (farads, e.g. 22e-9).",
+              "C3": "Capacitor from the middle joint to the bass pot's wiper (farads, e.g. 22e-9).",
+              "R1": "Treble pot total resistance (ohms).",
+              "R2": "Bass pot total resistance (ohms).",
+              "R3": "Resistor from the bass pot's wiper to ground (ohms, e.g. 10e3).",
+              "R4": "Resistor from the input to the middle joint (ohms, e.g. 100e3)."
+            },
+            "cut": {
+              "R1": "The Cut pot's total resistance (ohms, e.g. 250e3), used as a variable resistor.",
+              "C1": "The capacitor in series with it between the two grid lines (farads, e.g. 4.7e-9)."
+            },
+            "volume_peaker": {
+              "C1": "Coupling capacitor from the driving tube (farads, e.g. 22e-9 = 22 nF).",
+              "R1": "Resistor from after the coupling capacitor to ground (ohms). 0 = none.",
+              "R4": "The 'treble peaker' resistor in series (ohms, e.g. 470e3). It loses part of the lows; C4 lets the highs past it.",
+              "C4": "Capacitor across R4 (farads, e.g. 470e-12). Bigger = the boost starts lower. 0 = none.",
+              "R2": "The pot's total resistance (ohms); in the peaker style (no knob), the resistor from the grid to ground.",
+              "C2": "Bright capacitor across the pot's top half (farads, e.g. 1e-9). 0 = none.",
+              "R3": "Grid stopper (or mixing resistor) between the wiper and the grid (ohms). 0 = a plain wire.",
+              "C5": "Capacitor across R3 (farads; a bright mixing resistor's 500 pF). 0 = none.",
+              "R5": "Resistor from the grid to ground (ohms): a grid leak, or the other channel's mixing resistor when two channels meet at one grid. 0 = none.",
+              "C3": "The next tube's input capacitance (farads): grid-to-cathode plus the Miller part. 0 = none."
+            },
             "james": {
               "C1": "Treble capacitor from the input to the top of the treble pot (farads). Bigger = the treble knob reaches lower.",
               "C2": "Treble capacitor from the bottom of the treble pot to ground (farads). Keep it about 10 times C1.",
@@ -407,7 +446,7 @@
           "tooltip": "Only list the parts you want to change; the others come from the style. Units are farads and ohms: 470 pF = 470e-12, 22 nF = 22e-9, 220k = 220e3, 1M = 1e6. This is how you copy one exact amp from its schematic."
         },
         "treble": {
-          "label": "Treble", "type": "number", "unit": "", "min": 0, "max": 10, "default": 5, "styles": ["british", "american", "top_boost", "james", "modern"],
+          "label": "Treble", "type": "number", "unit": "", "min": 0, "max": 10, "default": 5, "styles": ["british", "american", "top_boost", "james", "modern", "vox"],
           "short": "The treble knob, 0 to 10.",
           "tooltip": "Moves the output pick-off point along the treble pot. Up = more highs, AND less mids and bass (the knobs share one circuit). Measured with British values and the other knobs at 5: 3 kHz goes from -10.5 dB (treble 0) to -1.7 dB (treble 10)."
         },
@@ -417,7 +456,7 @@
           "tooltip": "Sets how much the mid pot holds the mids up. Up = more mids AND a louder sound overall, because more of the signal gets through. At 0 you get the deepest scoop and the lowest volume. Measured with British values: 500 Hz goes from -11.8 dB (mid 0) to -6.6 dB (mid 10), and 3 kHz moves too (-8.5 to -4.1 dB)."
         },
         "bass": {
-          "label": "Bass", "type": "number", "unit": "", "min": 0, "max": 10, "default": 5, "styles": ["british", "american", "top_boost", "james", "modern"],
+          "label": "Bass", "type": "number", "unit": "", "min": 0, "max": 10, "default": 5, "styles": ["british", "american", "top_boost", "james", "modern", "vox"],
           "short": "The bass knob, 0 to 10.",
           "tooltip": "Sets how much low end gets through. Most of the change happens in the top half of the knob when the taper is 'log' (like the real audio-taper pot). Measured with British values: 100 Hz goes from -10.7 dB (bass 0) to -2.7 dB (bass 10). The effect is a bit smaller when the treble is high, because the knobs share one circuit."
         },
@@ -427,12 +466,17 @@
           "tooltip": "In this circuit the presence knob is NOT in the power amp's feedback loop (the amp it comes from has no feedback loop in its modern mode): it is a resistor, a capacitor and a pot from the tone stack's output to ground, so turned down it takes away the upper treble. The pot is a variable resistor: 10 = 25k (the least cut), 0 = almost nothing (the most cut). Linear. Only the modern style has it."
         },
         "volume": {
-          "label": "Volume", "type": "number", "unit": "", "min": 0, "max": 10, "default": 5, "styles": ["bright_gain"],
+          "label": "Volume", "type": "number", "unit": "", "min": 0, "max": 10, "default": 5, "styles": ["bright_gain", "peaker_gain"],
           "short": "The bright_gain circuit's knob: the gain (volume) pot, 0 to 10 (audio taper).",
           "tooltip": "An audio-taper pot (half way round = 10% of the resistance): at 5 about -20 dB at low frequencies. The bright capacitor across its top half passes the treble around it, so the lower the knob, the bigger the treble boost (and the higher the knob, the darker and fuller the sound). At 10 the capacitor does nothing. Only the bright_gain style has it."
         },
+        "cut": {
+          "label": "Cut", "type": "number", "unit": "", "min": 0, "max": 10, "default": 5, "styles": ["vox_cut"],
+          "short": "The vox_cut circuit's knob: 0-10, up = more treble taken away before the power tubes.",
+          "tooltip": "A variable resistor and a capacitor between the two power tubes' grid lines: turned up, the resistance falls, so the capacitor shorts more of the treble between the two halves. It works on the signal into the power tubes, so it also changes how bright their clipping is. Audio taper. Only the vox_cut style has it."
+        },
         "treble_taper": {
-          "label": "Treble taper", "type": "choice", "default": "linear", "styles": ["british", "american", "top_boost", "james", "modern"],
+          "label": "Treble taper", "type": "choice", "default": "linear", "styles": ["british", "american", "top_boost", "james", "modern", "vox"],
           "choices": { "linear": "Resistance changes evenly as you turn.", "log": "Audio taper: at the half-way point only 10% of the resistance. Most of the change is at the top of the knob." },
           "short": "How the treble pot's resistance changes as you turn it (top_boost and james: log unless you set it).",
           "tooltip": "Real amps use either kind; the schematic says 'LIN' (linear, sometimes 'B') or 'LOG' (audio, sometimes 'A'). It changes where on the knob the sound changes most, not the range."
@@ -444,7 +488,7 @@
           "tooltip": "See Treble taper. Check the schematic of the amp you copy."
         },
         "bass_taper": {
-          "label": "Bass taper", "type": "choice", "default": "log", "styles": ["british", "american", "top_boost", "james", "modern"],
+          "label": "Bass taper", "type": "choice", "default": "log", "styles": ["british", "american", "top_boost", "james", "modern", "vox"],
           "choices": { "linear": "Resistance changes evenly as you turn.", "log": "Audio taper: at the half-way point only 10% of the resistance (the usual choice for bass pots)." },
           "short": "How the bass pot's resistance changes as you turn it.",
           "tooltip": "See Treble taper. Bass pots are usually audio taper ('LOG' or 'A')."
@@ -780,6 +824,40 @@
           "label": "Inside the loop", "type": "block-list", "allowed": ["eq", "tonestack", "gain", "power"], "default": [],
           "short": "The blocks inside the loop (EQ, tone stack, gain stages and power amps only).",
           "tooltip": "Usually the power amp stage, maybe with an EQ for the output transformer (a high-pass around 60-100 Hz and a low-pass around 5-8 kHz). Inner gain stages can not set their own oversampling: the whole loop runs at the loop's oversampling rate."
+        },
+        "presence": {
+          "label": "Presence", "type": "number", "unit": "", "min": 0, "max": 10, "default": null,
+          "short": "The real presence circuit on the feedback: 0-10, up = more treble. Empty = no presence circuit.",
+          "tooltip": "In most British and American amps with a feedback loop, the presence knob is a capacitor and a pot from the point where the feedback comes in, down to ground. Turned up, it takes the feedback's highs away to ground: with less feedback in the treble, the amp has more treble (and more treble distortion). This builds that circuit from its parts (Feedback resistor, Feedback shunt, Presence capacitor, Presence pot), so the knob moves the shelf's corner and depth together, as the real pot does. 10 = the pot at 0 ohm (the most presence). 'Amount' stays the feedback at low frequencies."
+        },
+        "feed_ohms": {
+          "label": "Feedback resistor", "type": "number", "unit": "ohm", "min": 1000, "max": 1000000, "default": 100000, "scale": "log",
+          "short": "The resistor bringing the feedback from the speaker output to the phase inverter (for the presence circuit).",
+          "tooltip": "Often 47k or 100k on the schematic. With Feedback shunt it sets how much feedback there is at 0 Hz (that part is still 'Amount'); here it only shapes the presence circuit. Only with Presence."
+        },
+        "shunt_ohms": {
+          "label": "Feedback shunt", "type": "number", "unit": "ohm", "min": 100, "max": 100000, "default": 4700, "scale": "log",
+          "short": "The resistor from the feedback point to ground (usually the bottom of the phase inverter's tail).",
+          "tooltip": "Often 4.7k or 5.6k. Only with Presence."
+        },
+        "presence_nf": {
+          "label": "Presence capacitor", "type": "number", "unit": "nF", "min": 1, "max": 1000, "default": 100, "scale": "log",
+          "short": "The presence circuit's capacitor (nF). Bigger = the presence reaches lower, into the upper mids.",
+          "tooltip": "Usually 0.1 uF (100 nF) in British amps, sometimes 0.68 uF or 0.047 uF. Only with Presence."
+        },
+        "presence_pot_ohms": {
+          "label": "Presence pot", "type": "number", "unit": "ohm", "min": 1000, "max": 100000, "default": 22000, "scale": "log",
+          "short": "The presence pot's value (ohms), used as a variable resistor.",
+          "tooltip": "Usually 22k or 25k linear. Only with Presence."
+        },
+        "presence_wiring": {
+          "label": "Presence wiring", "type": "choice", "default": "shunt",
+          "choices": {
+            "shunt": "The capacitor and the pot in series from the feedback point to ground, with Feedback shunt (often 4.7k) to ground beside them (the 800-style amps and most later ones).",
+            "tail": "The older British wiring: the pot itself (often 5k) goes from the feedback point to ground and carries the phase inverter's tail current, the capacitor goes from its wiper to ground (the late-60s 50 and 100 W heads). No Feedback shunt."
+          },
+          "short": "How the presence circuit is wired.",
+          "tooltip": "Both take the feedback's highs away to ground, so the amp gets brighter, but with different curves. Only with Presence."
         },
         "oversample": {
           "label": "Oversampling", "type": "choice", "default": 4,

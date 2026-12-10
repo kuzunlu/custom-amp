@@ -296,6 +296,66 @@ void circuitStageChecks()
               << "% to the output (the simple 2% rule: " << juce::String (100 * (plain (info.top + 20) / plain (info.top) - 1), 1) << "%)\n";
 }
 
+// The parts added for the 60s British EL84 amp: its treble and bass circuit, the Cut control, cathode bias.
+void voxPartsChecks()
+{
+    std::cout << "The vox tone circuit, Cut, cathode-biased power tubes\n";
+    const double rate = 96000.0;
+    const auto at = [rate] (const juce::String& block, double hz)
+    {
+        return 20 * std::log10 (tone (runJson ("[ " + block + " ]", sine (hz, 1.0, 0.5, rate), rate), hz, rate));
+    };
+    const auto vox = [] (int treble, int bass)
+    {
+        return R"({ "type": "tonestack", "style": "vox", "source_ohms": 500, "load_ohms": 440000, "treble": )" + juce::String (treble)
+               + ", \"bass\": " + juce::String (bass) + " }";
+    };
+    const double bassUp = at (vox (5, 10), 100) - at (vox (5, 0), 100), trebleUp = at (vox (10, 5), 5000) - at (vox (0, 5), 5000);
+    check (bassUp > 3 && trebleUp > 3, "vox: bass 0 -> 10 at 100 Hz " + juce::String (bassUp, 1) + " dB, treble 0 -> 10 at 5 kHz "
+                                           + juce::String (trebleUp, 1) + " dB");
+    const auto cut = [] (int c) { return R"({ "type": "tonestack", "style": "vox_cut", "source_ohms": 45000, "load_ohms": 220000, "cut": )" + juce::String (c) + " }"; };
+    const double cutHigh = at (cut (10), 5000) - at (cut (0), 5000), cutLow = at (cut (10), 200) - at (cut (0), 200);
+    check (cutHigh < -6 && std::abs (cutLow) < 1, "Cut 0 -> 10: " + juce::String (cutHigh, 1) + " dB at 5 kHz, " + juce::String (cutLow, 2) + " dB at 200 Hz");
+
+    // Cathode bias: four EL84 on 47 ohm settle where Vk = 47 ohm x their current at a bias of -Vk.
+    auto* preset = new juce::DynamicObject();
+    preset->setProperty ("chain", juce::JSON::parse (R"([ { "type": "power", "id": "pa", "tube": "EL84", "plate_v": 320, "cathode_ohms": 47,
+                                                         "cathode_uf": 250, "raa_ohms": 4000, "pairs": 2, "coupling_nf": 0 } ])"));
+    amp::Amp a (juce::var (preset), rate, rate, juce::File(), juce::File ("C:/no/such/folder/ir.wav"));
+    const auto line = a.core[0]->describe();
+    const double vk = line.fromFirstOccurrenceOf ("cathode ", false, false).getDoubleValue();
+    const double current = 4 * amp::pentodeCurrent ("EL84", -vk, 320 - vk, 320 - vk);
+    check (std::abs (vk - 47 * current) < 0.03, "4x EL84 on 47 ohm at 320 V: the cathode at " + juce::String (vk, 2) + " V = 47 ohm x "
+                                                    + juce::String (1000 * current, 1) + " mA (the 1971 drawing: 10 V; screen current left out)");
+
+    // Breathing: a small 1 kHz tone, then 0.3 s loud, then small again: right after, the gain is lower (the capacitor has
+    // charged, the bias is colder); it comes back with about Rk C (47 ohm x 250 uF = 12 ms, slower with the tubes' feedback).
+    std::vector<double> x ((size_t) (1.2 * rate));
+
+    for (size_t i = 0; i < x.size(); ++i)
+    {
+        const double t = (double) i / rate;
+        x[i] = (t > 0.3 && t < 0.6 ? 9.0 : 0.5) * std::sin (2 * pi * 1000 * t);
+    }
+
+    const auto y = runJson (R"([ { "type": "power", "tube": "EL84", "plate_v": 320, "cathode_ohms": 47, "cathode_uf": 250, "raa_ohms": 4000,
+                                    "pairs": 2, "coupling_nf": 0 } ])", x, rate);
+    const auto level = [&y, rate] (double from)
+    {
+        std::complex<double> sum;
+        const size_t a = (size_t) (from * rate), n = (size_t) (0.005 * rate);
+
+        for (size_t i = a; i < a + n; ++i)
+            sum += y[i] * std::polar (1.0, -2 * pi * 1000 * (double) i / rate);
+
+        return 20 * std::log10 (2 * std::abs (sum) / (double) n);
+    };
+    const double before = level (0.25), right = level (0.601), later = level (1.1);
+    check (right < before - 0.2 && std::abs (later - before) < 0.1,
+           "after 0.3 s loud the small tone is " + juce::String (right - before, 2) + " dB (colder bias), 0.5 s later "
+               + juce::String (later - before, 3) + " dB (back)");
+}
+
 // The parts added for the rectifier-style preset: invert, the modern tone stack, the bright gain pot.
 void rectifierPartsChecks()
 {
@@ -2724,6 +2784,7 @@ int main (int argc, char* argv[])
             cathodeChecks();
             rectifierPartsChecks();
             circuitStageChecks();
+            voxPartsChecks();
             feedbackChecks();
             couplingChecks();
             powerChecks();

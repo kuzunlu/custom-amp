@@ -90,34 +90,49 @@ IR file) are found next to the preset, one folder up, or in the folder you run f
 A preset is a `.json` file with a `chain` list. Blocks run from top to bottom.
 Misspelled settings stop the run with a message that lists the allowed ones.
 
-| Preset | Sound | Distortion of a 220 Hz note: soft / medium / hard playing |
+Harmonics' share of the sound for a 220 Hz note at 0.05 / 0.2 / 0.5 V (soft / medium / hard playing), no cab,
+measured 2026-12-10 with `EngineTest render`:
+
+| Preset | Sound | Soft / medium / hard |
 |---|---|---|
-| `clean.json` | Bright, scooped clean with lots of headroom | 0.1% / 0.2% / 2.1% |
-| `crunch.json` | Mid-forward rock crunch, cleans up when you play softly | 8% / 38% / 45% |
-| `high_gain.json` | Tight modern high gain, three preamp stages | 43% / 44% / 44% |
+| `clean.json` | Bright, scooped clean with lots of headroom | 0.1% / 0.5% / 2.1% |
+| `crunch.json` | Mid-forward rock crunch | 18% / 40% / 42% |
+| `high_gain.json` | Tight modern high gain, three preamp stages | 41% / 41% / 41% |
 
 ### Amp-style presets
 
-These copy the signal path of famous amp styles stage by stage, with part values from published
-schematics where known. Each preset's `notes` says which values are from schematics and which are
-guesses. They are starting points: they have not been compared with recordings of real amps yet.
+These are built stage by stage from the real circuits (2026-12-10): every tube stage solved with its own resistors
+and capacitors (self bias, cathode followers, long-tailed phase inverters, real grid current), the passive networks
+between the stages as circuits, the power supply, the speaker load. Each preset's `notes` says where every value came
+from (the maker's drawings, a netlist typed in from them, or a stage-by-stage write-up), what was worked out, what is
+a guess, and what is not modelled. They have not been compared with recordings of real amps yet.
 The signal is in volts all the way (the test guitar peaks at 0.5 V).
 
-Harmonics' share of the sound for a 220 Hz note at 0.05 / 0.2 / 0.5 V (soft / medium / hard playing), no cab
-(measured before their sag block was replaced by a rectifier supply on the power block, 2026-11-24; the signal view
-shows today's numbers):
-
-| Preset | Style | Power | Feedback | Soft / medium / hard |
+| Preset | Style | Power | Built from | Soft / medium / hard |
 |---|---|---|---|---|
-| `us_blackface_clean.json` | American blackface-style clean | 2x 6L6GC | 8.5 dB | 0.6% / 2.5% / 7.2% |
-| `brit_top_boost.json` | British top-boost style, chime | 2x EL84 | none | 26% / 23% / 40% |
-| `brit_plexi.json` | British Plexi-style 50 W, jumpered | 2x EL34 | 7.2 dB | 32% / 36% / 38% |
-| `brit_800.json` | British 800-style master volume | 2x EL34 | 7.2 dB | 39% / 47% / 66% |
-| `german_high_gain.json` | German high gain, tight | 2x EL34 | 8.4 dB | 36% / 38% / 60% |
-| `us_hotrod_lead.json` | American hot-rod lead (SLO-style) | 2x 6L6GC | 6.3 dB | 50% / 72% / 79% |
-| `us_modern_high_gain.json` | American modern high gain (rectifier-style) | 2x 6L6GC | 5.2 dB | 52% / 75% / 86% |
+| `us_blackface_clean.json` | American blackface clean (Normal channel) | 4x 6L6GC, feedback | a layout of the 100 W reverb model | 0.1% / 0.4% / 1.4% |
+| `brit_top_boost.json` | British top boost, chime | 4x EL84, cathode bias, no feedback | the maker's 1971 and 1974 drawings | 6.7% / 23% / 27% |
+| `brit_plexi.json` | British Plexi 100 W, jumpered | 4x EL34, feedback | the maker's 1970 drawing | 35% / 43% / 35% |
+| `brit_800.json` | British 800 100 W, master volume | 4x EL34, feedback | a netlist from the maker's drawings | 1.9% / 9.9% / 21% |
+| `german_high_gain.json` | German high gain, tight | 4x EL34, feedback | a design in that style (no schematic) | 37% / 39% / 39% |
+| `us_hotrod_lead.json` | American hot-rod lead (SLO-style) | 4x 6L6GC, feedback | stage-by-stage write-ups | 33% / 40% / 41% |
+| `us_modern_high_gain.json` | American modern high gain (rectifier-style) | 4x 6L6GC, no feedback | a hand-traced schematic | 24% / 29% / 29% |
 
-Known limit: the Plexi-style preset barely cleans up when played softly (see its notes).
+Known limit: the Plexi-style preset hardly cleans up when played softly. Its circuit has no master volume, so the
+phase inverter gets the tone stack's whole output: only a recording of a real amp can say if a real one does the same.
+
+### Original amps
+
+Amps designed here that, as far as we know, nobody has built: real circuits (each part could be bought), each with
+one idea. Each preset's `notes` explains the idea and gives the measurement behind it.
+
+| Preset | The idea | Soft / medium / hard |
+|---|---|---|
+| `original_octave_mirror.json` | A radio "push-push" frequency doubler as the preamp: a tube octave-up fuzz (the note itself cancels) | 100% / 100% / 82% |
+| `original_starved_choir.json` | Every preamp tube on 90 V, weak rectifier: spongy, sputtering, gated decays | 28% / 34% / 37% |
+| `original_little_iron.json` | A tiny output transformer: low notes crumble, high notes stay clean (distortion follows the pitch) | 0.7% / 19% / 26% |
+| `original_swell_engine.json` | KT88s on cathode bias with a huge capacitor: chords swell, compress and breathe (0.2 s) | 3.9% / 11% / 14% |
+| `original_differential_violin.json` | A preamp of long-tailed pairs: smooth, nearly only odd harmonics, violin-like sustain | 17% / 23% / 30% |
 
 ### Front panel
 

@@ -1,23 +1,30 @@
 {
-  "name": "British top-boost style (EL84 pair, no feedback)",
-  "notes": "60s British 'chime' style: bright, jangly, breaks up early and sweetly, very touch-sensitive. Its key features: EL84 power tubes, a tube rectifier (lots of sag), and NO global feedback loop (so there is no feedback block). Path: V1 -> volume -> top boost stage -> treble/bass circuit -> phase inverter with a 'cut' control -> 2x EL84. FROM SCHEMATICS (fairly sure): EL84 pair, no global negative feedback, tube rectifier, a cut control after the phase inverter, 12AX7 preamp stages. The treble/bass circuit is the tone stack block's top_boost style: 50 pF, 22 nF, 22 nF, 100k, 1M log treble and bass (from published summaries). UNSURE / APPROXIMATED: the fixed 10k where the mid pot would be; all bias values; the cut control as a 6 kHz low-pass; phase inverter as one triode that gets half the input (each triode of the real long-tailed pair sees half the signal, so it has twice the headroom of a single stage); EL84 pair at 320 V into 8k with -13 V bias (a real one is cathode biased). POWER SUPPLY: GZ34 tube rectifier plus the winding, small filter capacitor, as 170 ohm into 32 uF (supply_ohms, supply_uf on the power block), so the sag comes from the current the power tubes really draw. These two values are GUESSES from typical parts, not from this amp's schematic. (It replaced a sag block.) COUPLING: every tube stage STARTS with its coupling capacitor into its grid resistor (coupling_nf, grid_ohms; default 22 nF into 1 Mohm = 7.2 Hz; power tubes 22 nF into 220k = 33 Hz), a 1st-order high-pass, and its bias shift recovers in C x R through that same capacitor (the guessed release times are gone). The small capacitors of tight stages (0.6-2 nF, from the old 80-250 Hz high-passes) recover in 1-2 ms: that is why tight amps use them. The output transformer's low end stays a post highpass1. The cathode follower is DC-coupled to top_boost's plate (coupling_nf 0) and drives the tone stack directly; the tone stack's capacitors block the DC. PREAMP SUPPLY: every gain stage (v1, top_boost, cathode_follower, pi) hangs on the same supply through decoupling filters (preamp_targets), so it sags too, about 100 ms behind (preamp_filter_ms: a GUESS; real amps have 10k-ish resistors and 10-50 uF capacitors per node). OUTPUT TRANSFORMER: the core of a small EL84 amp's transformer, saturating on full-power notes below about 70 Hz (transformer_sat_hz: a GUESS from the amp's size, not measured): loud low notes lose bass and get odd harmonics.",
+  "name": "British top-boost style (30 W, 4x EL84, no feedback)",
+  "notes": "60s British 'chime' amp, its Brilliant channel with the Top Boost circuit. Rebuilt 2026-12-10 from its maker's own drawings, read from the scans on voxac30.org.uk: the 1974 service sheet SC/V/1313 ('Vox AC30 (Treble & Bass) circuit diagram', Dallas Music Industries) and the 1971 sheet (Vox Sound Ltd, with the GZ34 and the notes on the output stage), every stage as its circuit. FROM THE DRAWINGS: inputs 2x 68k (34k) and 1M; V1 (ECC83) both triodes on ONE 1.5k cathode resistor with 25 uF (two currents: 3k each), 220k plates from a node fed through 22k (8 uF); the Brilliant triode's plate to the Top Boost through only 500 pF (C3) into the 500k log volume with 100 pF across its top half (a strong cut below about 600 Hz: the channel's thin, bright start); the Top Boost stage: ECC83, 100k plate from a node fed through 10k (32 uF), 1.5k cathode with NO bypass capacitor, DC-coupled to a cathode follower with 56k; the treble and bass circuit (style 'vox': 50 pF, 100k, 22 nF, 22 nF, 1M log treble, 1M log bass wired as a real pot, 10k); the treble wiper through 220k to the phase inverter's grid node, where the Normal channel's 220k from its volume also comes in (at Normal volume 0: 220k to ground, -6 dB), then 47 nF into the grid; the phase inverter, a long-tailed pair: 100k and 100k from a node fed through 22k (8 uF), 1.2k between the cathodes and the grids' return, 47k from there to ground, the other grid held by 47 nF (on the vibrato channel's volume); the CUT control, a 250k log pot and 4.7 nF between the two grid lines (style vox_cut); 0.15 uF into 220k, 1.5k grid stoppers; FOUR EL84s on one 47 ohm cathode resistor (6 W) with 250 uF (CATHODE BIAS; the 1974 sheet: 50 ohm), 100 ohm screen stoppers; the 1971 sheet: 'quiescent 10 V' on the cathode, 'primary impedance anode to anode 4k'; a GZ34 rectifier (1971; 1974: silicon BY133 with 47 ohm), 250-0-250 V at 160 mA, 32 uF, a choke, 32 uF; NO negative feedback. Every tube stage INVERTS (the follower does not). WORKED OUT: the grid source resistances (V1 34k, the Top Boost stage about 125k at volume 6, the phase inverter about 150k), the Top Boost stage's input capacitance 81 pF (an unbypassed 12AX7, gain 32), the node voltages from each stage's current through its dropping resistor (from a 318 V main node: V1 296 V, the Top Boost stage and its follower 276 V, the phase inverter 295 V). GUESSES: the HT 320 V at idle (the 1965 issue of the drawing: 'HT 320 V'), the GZ34's drop (9.2 V at 100 mA, Child's law), the winding (100 ohm), the speaker load (2x 12 inch in an open back: 85 Hz, 4 x, Q 2.5), the transformer's low end (10 Hz) and core (50 Hz). NOT MODELLED: the Normal and Vibrato channels, the screen current (so our cathode sits higher than the drawing's 10 V: see the status line).",
   "panel": [
-    { "label": "Volume", "block": "volume", "setting": "level_db", "range": [-40, 0] },
+    { "label": "Volume", "block": "tb_volume", "setting": "volume", "range": [0, 10] },
     { "label": "Treble", "block": "tone", "setting": "treble" },
-    { "label": "Bass", "block": "tone", "setting": "bass" }
+    { "label": "Bass", "block": "tone", "setting": "bass" },
+    { "label": "Cut", "block": "cut", "setting": "cut", "range": [0, 10] }
   ],
   "chain": [
-    { "type": "gain", "id": "v1", "curve": "triode", "tube": "12AX7", "plate_v": 250, "plate_ohms": 220e3, "bias_v": -1.5, "plate_volts": true },
-    { "type": "eq", "id": "volume", "level_db": -14 },
-    { "type": "gain", "id": "top_boost", "curve": "triode", "tube": "12AX7", "plate_v": 250, "plate_ohms": 220e3, "bias_v": -1.5, "plate_volts": true,
-      "bias_shift": 0.3 },
-    { "type": "gain", "id": "cathode_follower", "coupling_nf": 0, "curve": "custom", "top": 40, "top_softness": 0.3, "bottom": 200, "bottom_softness": 0.5 },
-    { "type": "tonestack", "id": "tone", "style": "top_boost", "treble": 8, "bass": 3 },
-    { "type": "gain", "id": "pi", "curve": "triode", "tube": "12AX7", "plate_v": 300, "plate_ohms": 100e3, "bias_v": -1.5, "plate_volts": true, "drive_db": -6,
-      "post": [ { "kind": "lowpass", "freq": 6000 } ] },
-    { "type": "power", "id": "pa", "tube": "EL84", "plate_v": 320, "bias_v": -13, "raa_ohms": 8000, "supply_ohms": 170, "supply_uf": 32, "preamp_targets": ["v1", "top_boost", "cathode_follower", "pi"], "preamp_filter_ms": 100, "transformer_sat_hz": 70,
-      "coupling_nf": 36.17, "post": [ { "kind": "highpass1", "freq": 70 }, { "kind": "lowpass", "freq": 9000 } ],
-      "bias_shift": 0.4 },
+    { "type": "gain", "id": "v1", "curve": "triode", "tube": "12AX7", "plate_v": 296, "plate_ohms": 220e3, "cathode_ohms": 3000, "cathode_uf": 25,
+      "plate_volts": true, "invert": true, "coupling_nf": 0, "source_ohms": 34e3 },
+    { "type": "tonestack", "id": "tb_volume", "style": "peaker_gain", "volume": 6, "source_ohms": 53e3, "load_ohms": 1e9,
+      "parts": { "C1": 500e-12, "R4": 0, "C4": 0, "R2": 500e3, "C2": 100e-12, "C3": 81e-12 } },
+    { "type": "gain", "id": "top_boost", "curve": "triode", "tube": "12AX7", "plate_v": 276, "plate_ohms": 100e3, "cathode_ohms": 1500,
+      "follower_ohms": 56e3, "follower_v": 276, "plate_volts": true, "invert": true, "coupling_nf": 0, "source_ohms": 125e3 },
+    { "type": "tonestack", "id": "tone", "style": "vox", "treble": 6, "bass": 5, "source_ohms": 500, "load_ohms": 440e3 },
+    { "type": "eq", "id": "mixer", "level_db": -6.02 },
+    { "type": "gain", "id": "pi", "curve": "triode", "tube": "12AX7", "plate_v": 295, "plate_ohms": 100e3, "other_plate_ohms": 100e3,
+      "tail_ohms": 1200, "tail_rest_ohms": 47e3, "tap_ohms": 0, "source_ohms": 150e3, "plate_volts": true,
+      "coupling_nf": 47, "grid_ohms": 2e6, "bias_shift": 1, "shift_attack_ms": 7 },
+    { "type": "tonestack", "id": "cut", "style": "vox_cut", "cut": 3, "source_ohms": 45e3, "load_ohms": 220e3 },
+    { "type": "power", "id": "pa", "tube": "EL84", "plate_v": 336, "cathode_ohms": 47, "cathode_uf": 250, "raa_ohms": 4000, "pairs": 2,
+      "coupling_nf": 150, "grid_ohms": 265e3, "supply_ohms": 100, "supply_uf": 32, "rectifier_drop_v": 9.2,
+      "preamp_targets": ["v1", "top_boost", "pi"], "preamp_filter_ms": 200, "transformer_sat_hz": 50,
+      "speaker_hz": 85, "speaker_peak": 4, "speaker_q": 2.5, "speaker_rise_hz": 2000, "speaker_top": 3.5,
+      "bias_shift": 1, "shift_attack_ms": 6.8 },
     { "type": "ir", "file": "audio/fake_4x12.wav" }
   ]
 }

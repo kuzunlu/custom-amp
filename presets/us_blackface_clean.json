@@ -1,6 +1,6 @@
 {
-  "name": "American blackface-style clean (6L6 pair)",
-  "notes": "Mid-60s American clean style: sparkling highs, deep scooped mids, lots of headroom. Path: V1a -> tone stack driven straight from the plate (no cathode follower) -> volume -> V2a -> phase inverter (12AT7) -> 2x 6L6GC with strong feedback and no presence control. FROM SCHEMATICS (fairly sure): 12AX7 stages with 100k plate resistors and 1.5k/25 uF cathodes; tone stack 250p treble cap, 0.1u bass cap, 0.047u mid cap, 250k treble and bass pots, 100k slope resistor, a fixed 6.8k resistor instead of a mid pot (so 'mid' is set to 10), driven from the plate (about 38k source); 12AT7 long-tailed pair phase inverter; 6L6GC pair. UNSURE / APPROXIMATED: the real amp has a reverb mixing stage between V2 and the phase inverter; it is left out and only its loss is kept (-18 dB, a guess: without it the phase inverter was overdriven and the preset distorted 26% when played hard); phase inverter as one triode that gets half the input (each triode of the real long-tailed pair sees half the signal, so it has twice the headroom of a single stage); feedback amount (set for about 10 dB); output into 4.2k. POWER SUPPLY: GZ34 tube rectifier plus the winding, as 170 ohm into 70 uF (supply_ohms, supply_uf on the power block), so the sag comes from the current the power tubes really draw. These two values are GUESSES from typical parts, not from this amp's schematic. (It replaced a sag block.) COUPLING: every tube stage STARTS with its coupling capacitor into its grid resistor (coupling_nf, grid_ohms; default 22 nF into 1 Mohm = 7.2 Hz; power tubes 22 nF into 220k = 33 Hz), a 1st-order high-pass, and its bias shift recovers in C x R through that same capacitor (the guessed release times are gone). The small capacitors of tight stages (0.6-2 nF, from the old 80-250 Hz high-passes) recover in 1-2 ms: that is why tight amps use them. The output transformer's low end stays a post highpass1. PREAMP SUPPLY: every gain stage (v1a, v2a, pi) hangs on the same supply through decoupling filters (preamp_targets), so it sags too, about 100 ms behind (preamp_filter_ms: a GUESS; real amps have 10k-ish resistors and 10-50 uF capacitors per node). OUTPUT TRANSFORMER: the core of a 40 W amp's transformer, saturating on full-power notes below about 40 Hz (transformer_sat_hz: a GUESS from the amp's size, not measured): loud low notes lose bass and get odd harmonics.",
+  "name": "American blackface-style clean (100 W, 4x 6L6)",
+  "notes": "Mid-60s American clean: sparkling highs, deep scooped mids, huge headroom. Rebuilt 2026-12-10 from Rob Robinette's layout of the AB763 Twin Reverb (robrobinette.com/images/Guitar/AB763_Models/AB763_Twin_Reverb_Layout_DIYLC.pdf, its component labels read from the PDF as text), its NORMAL channel (no reverb, no vibrato), every stage as its circuit. FROM THE LAYOUT: Hi input 1M with the two 68k grid stoppers in parallel (34k); V1A 12AX7, 100k from the preamp node (410 V), 1.5k with 25 uF; the tone stack driven straight from V1A's plate: 250 pF treble, 0.1 uF bass, 0.047 uF mid, 100k slope, Treble 250k log, Bass 250k log, Mid 10k log; Volume 1M log (its bright switch, 120 pF, is off here); V1B 100k from 410 V with the 820 ohm and 25 uF it shares with V2B (two currents: 1.64k each); 0.047 uF into the 220k mixing resistor, the vibrato channel's 220k from the same point (its stage's plate behind it, about 260k to AC ground); 0.001 uF into the phase inverter (its 1M grid resistor bootstrapped to the tail: about 2M); the phase inverter, a 12AT7 long-tailed pair (82k / 100k from 450 V, 470 ohm, 22k tail, then the 100 ohm 'NFB tail' resistor to ground; the other grid held there by 0.1 uF); negative feedback 820 ohm from the 4 ohm output into that 100 ohm (0.109 of the speaker); 4x 6L6GC, plates 460 V, screens 458 V (470 ohm each), bias -52 V, 0.1 uF into 220k, 1.5k grid stoppers, into 2k (125A29A, 2k : 4 ohm); solid-state rectifier, 2x 70 uF in series (35 uF) first, then 20 uF nodes with 1k and 4.7k between them (the preamp follows the supply about 94 ms behind). Our 6L6GC model idles at 28 mA there (13 W, 43%: cool, as Fender ran them). Every tube stage INVERTS. WORKED OUT: the grid source resistances (V1A 34k, V1B 100k at Volume 2.5, the phase inverter 129k), the mixer as a divider (220k into 260k), the feedback amount 0.0566 (in our power block's output unit, with the 2000:4 transformer). GUESSES: the supply's resistance (50 ohm: a solid-state rectifier and the winding), the speaker load (2x 12 inch in an open back: 90 Hz, 4 x, Q 2.5), the transformer's low end (10 Hz) and core (30 Hz). NOT MODELLED: the vibrato channel, the reverb and its 3.3M mix, the bright switch, screen current.",
   "panel": [
     { "label": "Volume", "block": "volume", "setting": "level_db", "range": [-40, 0] },
     { "label": "Treble", "block": "tone", "setting": "treble" },
@@ -8,20 +8,26 @@
     { "label": "Bass", "block": "tone", "setting": "bass" }
   ],
   "chain": [
-    { "type": "gain", "id": "v1a", "curve": "triode", "tube": "12AX7", "plate_v": 250, "plate_ohms": 100e3, "bias_v": -1.5, "plate_volts": true },
-    { "type": "tonestack", "id": "tone", "style": "american",
-      "parts": { "C1": 250e-12, "C2": 100e-9, "C3": 47e-9, "R1": 250e3, "R2": 250e3, "R3": 6.8e3, "R4": 100e3 },
-      "treble": 6, "mid": 10, "bass": 4, "source_ohms": 38000 },
-    { "type": "eq", "id": "volume", "level_db": -20 },
-    { "type": "gain", "id": "v2a", "curve": "triode", "tube": "12AX7", "plate_v": 250, "plate_ohms": 100e3, "bias_v": -1.5, "plate_volts": true },
-    { "type": "eq", "id": "reverb_mixer", "level_db": -18 },
+    { "type": "gain", "id": "v1a", "curve": "triode", "tube": "12AX7", "plate_v": 410, "plate_ohms": 100e3, "cathode_ohms": 1500, "cathode_uf": 25,
+      "plate_volts": true, "invert": true, "coupling_nf": 0, "source_ohms": 34e3 },
+    { "type": "tonestack", "id": "tone", "style": "american", "parts": { "C1": 250e-12, "C2": 100e-9, "C3": 47e-9, "R1": 250e3, "R2": 250e3, "R3": 10e3, "R4": 100e3 },
+      "treble_taper": "log", "mid_taper": "log", "treble": 6, "mid": 5, "bass": 4, "source_ohms": 38e3, "load_ohms": 1e6 },
+    { "type": "eq", "id": "volume", "level_db": -30 },
+    { "type": "gain", "id": "v1b", "curve": "triode", "tube": "12AX7", "plate_v": 410, "plate_ohms": 100e3, "cathode_ohms": 1640, "cathode_uf": 25,
+      "plate_volts": true, "invert": true, "coupling_nf": 0, "source_ohms": 100e3 },
+    { "type": "tonestack", "id": "mixer", "style": "peaker", "source_ohms": 38e3, "load_ohms": 1e9,
+      "parts": { "C1": 47e-9, "R4": 220e3, "C4": 0, "R2": 260e3, "C3": 0 } },
     {
-      "type": "feedback", "id": "nfb", "amount": 0.06,
+      "type": "feedback", "id": "nfb", "amount": 0.0566,
       "chain": [
-        { "type": "gain", "id": "pi", "curve": "triode", "tube": "12AT7", "plate_v": 330, "plate_ohms": 82e3, "bias_v": -1.5, "plate_volts": true, "drive_db": -6 },
-        { "type": "power", "id": "pa", "tube": "6L6GC", "plate_v": 460, "bias_v": -47, "raa_ohms": 4200, "supply_ohms": 170, "supply_uf": 70, "preamp_targets": ["v1a", "v2a", "pi"], "preamp_filter_ms": 100, "transformer_sat_hz": 40,
-          "coupling_nf": 103.3, "post": [ { "kind": "highpass1", "freq": 50 }, { "kind": "lowpass", "freq": 9000 } ],
-          "bias_shift": 0.3 }
+        { "type": "gain", "id": "pi", "curve": "triode", "tube": "12AT7", "plate_v": 450, "plate_ohms": 82e3, "other_plate_ohms": 100e3,
+          "tail_ohms": 470, "tail_rest_ohms": 22.09e3, "tap_ohms": 89, "source_ohms": 129e3, "plate_volts": true,
+          "coupling_nf": 1, "grid_ohms": 2.13e6, "bias_shift": 1, "shift_attack_ms": 0.13 },
+        { "type": "power", "id": "pa", "tube": "6L6GC", "plate_v": 460, "screen_v": 458, "bias_v": -52, "raa_ohms": 2000, "pairs": 2,
+          "coupling_nf": 100, "grid_ohms": 265e3, "supply_ohms": 50, "supply_uf": 35,
+          "preamp_targets": ["v1a", "v1b", "pi"], "preamp_filter_ms": 94, "transformer_sat_hz": 30,
+          "speaker_hz": 90, "speaker_peak": 4, "speaker_q": 2.5, "speaker_rise_hz": 2000, "speaker_top": 3.5,
+          "bias_shift": 1, "shift_attack_ms": 4.5 }
       ]
     },
     { "type": "ir", "file": "audio/fake_4x12.wav" }

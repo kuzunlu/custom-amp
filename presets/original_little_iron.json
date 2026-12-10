@@ -1,0 +1,29 @@
+{
+  "name": "Original: Little Iron (tiny transformer fuzz)",
+  "notes": "A NEW amp, designed here (2026-12-10). THE IDEA: make the output transformer's core the distortion. A transformer core holds only so much magnetism, and a low note fills it far more than a high one (the magnetism grows with the voltage AND the time it lasts). With a tiny core and no feedback to hide it, loud LOW notes and the low strings of chords collapse into a dark, woolly fuzz, while high notes and quiet playing stay clean and glassy: the distortion follows the PITCH, not only the loudness, which no pedal does. A tiny speaker (8 inch, resonant at 150 Hz) and the core's own low cut keep it small and focused. Turn Iron (the core size: the lowest note it passes at full power) up for a smaller core. THE CIRCUIT: a clean blackface-like preamp (12AX7, 100k from 250 V, 1.5k with 25 uF; the American tone stack driven from the plate; volume; a second 12AX7 stage; a 1M into 100k divider, -20 dB, so soft playing stays clean), a 12AT7 long-tailed pair, 2x 6V6GT at 350 V, -30 V (26 mA each in our model), into 8k, NO feedback; the transformer's winding cuts below 45 Hz and its core saturates on full-power notes below 180 Hz (normal amps: 30-40 Hz); an 8 inch speaker. Every tube stage INVERTS. All values are design choices. MEASURED (no cab; the harmonics' share of the sound at 0.05 / 0.2 / 0.5 V): a low E (82 Hz) 17 / 38 / 38%, a 330 Hz note 0.2 / 3.7 / 19%: at the same level the low note is far dirtier, only because of its pitch. (A first version had no divider before the phase inverter and was 26% dirty on every soft note.)",
+  "panel": [
+    { "label": "Volume", "block": "volume", "setting": "level_db", "range": [-40, 0] },
+    { "label": "Treble", "block": "tone", "setting": "treble" },
+    { "label": "Middle", "block": "tone", "setting": "mid" },
+    { "label": "Bass", "block": "tone", "setting": "bass" },
+    { "label": "Iron", "block": "pa", "setting": "transformer_sat_hz", "range": [60, 400] }
+  ],
+  "chain": [
+    { "type": "gain", "id": "v1", "curve": "triode", "tube": "12AX7", "plate_v": 250, "plate_ohms": 100e3, "cathode_ohms": 1500, "cathode_uf": 25,
+      "plate_volts": true, "invert": true, "coupling_nf": 0, "source_ohms": 34e3 },
+    { "type": "tonestack", "id": "tone", "style": "american", "parts": { "C1": 250e-12, "C2": 100e-9, "C3": 47e-9, "R1": 250e3, "R2": 250e3, "R3": 10e3, "R4": 100e3 },
+      "treble_taper": "log", "mid_taper": "log", "treble": 6, "mid": 5, "bass": 6, "source_ohms": 38e3, "load_ohms": 1e6 },
+    { "type": "eq", "id": "volume", "level_db": -14 },
+    { "type": "gain", "id": "v2", "curve": "triode", "tube": "12AX7", "plate_v": 250, "plate_ohms": 100e3, "cathode_ohms": 1500, "cathode_uf": 25,
+      "plate_volts": true, "invert": true, "coupling_nf": 0, "source_ohms": 100e3 },
+    { "type": "eq", "id": "divider", "level_db": -20 },
+    { "type": "gain", "id": "pi", "curve": "triode", "tube": "12AT7", "plate_v": 320, "plate_ohms": 56e3, "other_plate_ohms": 56e3,
+      "tail_ohms": 470, "tail_rest_ohms": 22e3, "tap_ohms": 0, "source_ohms": 40e3, "plate_volts": true, "coupling_nf": 22, "grid_ohms": 1e6,
+      "bias_shift": 1, "shift_attack_ms": 0.9 },
+    { "type": "power", "id": "pa", "tube": "6V6GT", "plate_v": 350, "bias_v": -30, "raa_ohms": 8000,
+      "coupling_nf": 22, "grid_ohms": 260e3, "supply_ohms": 80, "supply_uf": 40, "preamp_targets": ["v1", "v2", "pi"],
+      "transformer_low_hz": 45, "transformer_sat_hz": 180,
+      "speaker_hz": 150, "speaker_peak": 5, "speaker_q": 3, "speaker_rise_hz": 3000, "speaker_top": 4, "bias_shift": 1, "shift_attack_ms": 1 },
+    { "type": "ir", "file": "audio/fake_4x12.wav" }
+  ]
+}

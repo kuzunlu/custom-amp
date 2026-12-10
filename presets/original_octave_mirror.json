@@ -1,0 +1,45 @@
+{
+  "name": "Original: Octave Mirror (push-push doubler)",
+  "notes": "A NEW amp, designed here (2026-12-10): no amp is known to work like this. THE IDEA: a 'push-push' frequency doubler, an old radio circuit, as a guitar preamp. Two triodes biased almost to cut-off get the signal in opposite phase and share one plate load: each conducts only on its own half of the wave, so together they pass BOTH halves turned the same way up: a full-wave rectified signal, whose strongest frequency is the OCTAVE above the note. Played hard it is a tube octave-up fuzz; a Fundamental knob blends the plain signal back in. THE CIRCUIT: V1 12AX7 (100k from 300 V, 1.5k with 22 uF); a 1M log gain pot; V2 the same; a divider (22 nF, 1M into 220k: -15 dB); the doubler: two 12AU7 triodes (47k from 250 V, fixed bias -10 V: just above cut-off), one driven straight, one through a unity inverter (standing in for a phase splitter), their outputs added; the plain path's level (Fundamental); 22 nF (it takes off the DC the rectifying makes), V3 12AX7 (100k, 1.5k with 22 uF) for gain after the doubler, the British tone stack, a master, a 12AT7 long-tailed pair, 2x EL84 on cathode bias (160 ohm, 50 uF) at 320 V into 8k, no feedback, a small open-back 12 inch speaker. Every tube stage INVERTS. NOT MODELLED: the two doubler triodes share ONE plate resistor in the real circuit (here each has its own and their outputs are added: the same idea, but the real shared load squeezes the sum a little); the phase splitter is an ideal unity inverter. The speaker, transformer and supply values are design choices. MEASURED (EngineTest render, no cab, 110 Hz at 0.05 V): with the Fundamental path off the octave is the strongest frequency and the note itself is 36 dB under it (3rd -37, 4th -29, 6th -13 dB); at the preset's Fundamental (-20 dB) the note is back at -24 dB.",
+  "panel": [
+    { "label": "Gain", "block": "gain_pot", "setting": "volume", "range": [0, 10] },
+    { "label": "Fundamental", "block": "mirror", "setting": "paths.2.level_db", "range": [-40, 0] },
+    { "label": "Bass", "block": "tone", "setting": "bass" },
+    { "label": "Middle", "block": "tone", "setting": "mid" },
+    { "label": "Treble", "block": "tone", "setting": "treble" },
+    { "label": "Master", "block": "master", "setting": "level_db", "range": [-40, 0] }
+  ],
+  "chain": [
+    { "type": "gain", "id": "v1", "curve": "triode", "tube": "12AX7", "plate_v": 300, "plate_ohms": 100e3, "cathode_ohms": 1500, "cathode_uf": 22,
+      "plate_volts": true, "invert": true, "coupling_nf": 0, "source_ohms": 68e3 },
+    { "type": "tonestack", "id": "gain_pot", "style": "peaker_gain", "volume": 6, "source_ohms": 38e3, "load_ohms": 1e9,
+      "parts": { "C1": 22e-9, "R4": 0, "C4": 0, "R2": 1e6, "C2": 0, "C3": 149e-12 } },
+    { "type": "gain", "id": "v2", "curve": "triode", "tube": "12AX7", "plate_v": 300, "plate_ohms": 100e3, "cathode_ohms": 1500, "cathode_uf": 22,
+      "plate_volts": true, "invert": true, "coupling_nf": 0, "source_ohms": 150e3 },
+    { "type": "tonestack", "id": "divider", "style": "peaker", "source_ohms": 38e3, "load_ohms": 1e9,
+      "parts": { "C1": 22e-9, "R4": 1e6, "C4": 0, "R2": 220e3, "C3": 20e-12 } },
+    { "type": "split", "id": "mirror", "paths": [
+      { "chain": [
+        { "type": "gain", "id": "doubler_a", "curve": "triode", "tube": "12AU7", "plate_v": 250, "plate_ohms": 47e3, "bias_v": -10,
+          "plate_volts": true, "invert": true, "coupling_nf": 0, "source_ohms": 180e3 }
+      ] },
+      { "chain": [
+        { "type": "gain", "id": "splitter", "curve": "soft", "linear": true, "invert": true, "coupling_nf": 0 },
+        { "type": "gain", "id": "doubler_b", "curve": "triode", "tube": "12AU7", "plate_v": 250, "plate_ohms": 47e3, "bias_v": -10,
+          "plate_volts": true, "invert": true, "coupling_nf": 0, "source_ohms": 180e3 }
+      ] },
+      { "level_db": -20, "chain": [] }
+    ] },
+    { "type": "gain", "id": "v3", "curve": "triode", "tube": "12AX7", "plate_v": 300, "plate_ohms": 100e3, "cathode_ohms": 1500, "cathode_uf": 22,
+      "plate_volts": true, "invert": true, "coupling_nf": 22, "grid_ohms": 470e3, "drive_db": -20, "source_ohms": 100e3,
+      "bias_shift": 1, "shift_attack_ms": 2.2 },
+    { "type": "tonestack", "id": "tone", "style": "british", "treble": 5, "mid": 6, "bass": 5, "source_ohms": 38e3 },
+    { "type": "eq", "id": "master", "level_db": -12 },
+    { "type": "gain", "id": "pi", "curve": "triode", "tube": "12AT7", "plate_v": 300, "plate_ohms": 56e3, "other_plate_ohms": 56e3,
+      "tail_ohms": 470, "tail_rest_ohms": 22e3, "tap_ohms": 0, "source_ohms": 50e3, "plate_volts": true, "coupling_nf": 22, "grid_ohms": 1e6 },
+    { "type": "power", "id": "pa", "tube": "EL84", "plate_v": 320, "cathode_ohms": 160, "cathode_uf": 50, "raa_ohms": 8000,
+      "coupling_nf": 22, "grid_ohms": 470e3, "supply_ohms": 100, "supply_uf": 47, "preamp_targets": ["v1", "v2", "v3", "pi"],
+      "transformer_sat_hz": 60, "speaker_hz": 85, "speaker_peak": 4, "speaker_q": 2.5, "speaker_rise_hz": 2000, "speaker_top": 3.5 },
+    { "type": "ir", "file": "audio/fake_4x12.wav" }
+  ]
+}

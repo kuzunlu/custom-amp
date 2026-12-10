@@ -322,9 +322,6 @@ Curve makeTriodeCurve (const TriodeSpec& s, TriodeInfo& info)
     if (s.sourceOhms < 0 || s.followerOhms < 0 || s.tailOhms < 0 || s.cathodeOhms < 0)
         throw PresetError ("triode: source_ohms, follower_ohms, tail_ohms and cathode_ohms must be 0 or more");
 
-    if (s.followerOhms > 0 && s.cathodeOhms > 0 && ! s.bypassed)
-        throw PresetError ("triode: a cathode follower after a stage with an unbypassed cathode resistor is not supported");
-
     if (s.tailOhms > 0 && (s.cathodeOhms > 0 || s.followerOhms > 0))
         throw PresetError ("triode: a long-tailed pair (tail_ohms) sets its own bias: leave cathode_ohms and follower_ohms out");
 
@@ -357,6 +354,15 @@ Curve makeTriodeCurve (const TriodeSpec& s, TriodeInfo& info)
     // reference and everything else by value (they outlive the blocks below).
     double lastA = b / 2, lastB = 0.0, lastI = 1.0, lastK = followerV / 2;
     std::function<double (double)> out;
+    const double rf = s.followerOhms * 1e-3;
+    // The follower's cathode for its grid at vp: vk / Rf = its plate current + grid current.
+    const auto follower = [=, &lastK] (double vp)
+    {
+        lastK = solveRising ([&] (double k) {
+            return k / rf - 1e3 * (korenPlateCurrent (followerV - k, vp - k, p) + gridCurrent (vp - k));
+        }, 0.0, followerV, lastK);
+        return lastK;
+    };
 
     if (s.tailOhms > 0)
     {
@@ -406,6 +412,30 @@ Curve makeTriodeCurve (const TriodeSpec& s, TriodeInfo& info)
     {
         // Unbypassed: the cathode current I (plate + grid current) sets vk = I Rk. Currents in mA.
         const double rk = s.cathodeOhms * 1e-3, rpk = rp * 1e-3;
+
+        if (rf > 0)
+        {
+            // With a follower on the plate: for a cathode current I, the plate node (the tube's current + the
+            // follower's grid current through the plate resistor), then I must equal that plate current + grid current.
+            out = [=, &lastI, &lastA] (double u)
+            {
+                const auto plateFor = [&] (double vk, double vg)
+                {
+                    return solveRising ([&] (double vp) {
+                        return vp - b + rpk * (1e3 * korenPlateCurrent (vp - vk, vg - vk, p) + 1e3 * gridCurrent (vp - follower (vp)));
+                    }, vk, b, lastA);
+                };
+                lastI = solveRising ([&] (double i) {
+                    const double vk = i * rk, vg = gridVoltage (u, vk, rs);
+                    lastA = plateFor (vk, vg);
+                    return i - 1e3 * (korenPlateCurrent (lastA - vk, vg - vk, p) + gridCurrent (vg - vk));
+                }, 0.0, b / (rk + rpk), lastI);
+                const double vk = lastI * rk, vg = gridVoltage (u, vk, rs);
+                lastA = plateFor (vk, vg);
+                return follower (lastA);
+            };
+        }
+        else
         out = [=, &lastI] (double u)
         {
             lastI = solveRising ([&] (double i) {
@@ -419,8 +449,11 @@ Curve makeTriodeCurve (const TriodeSpec& s, TriodeInfo& info)
         lastI = 0.1;
         const double vp0 = out (0.0);
         cathodeV = lastI * rk;
-        info.plateV = vp0;
-        info.plateMa = (b - vp0) / rpk;
+        info.plateV = rf > 0 ? lastA : vp0;
+        info.plateMa = (b - info.plateV) / rpk;
+
+        if (rf > 0)
+            info.followerV = lastK;
         uHi = b * s.cathodeOhms / (rp + s.cathodeOhms) + 30.0;
         top = solveRising ([&] (double u) { out (u); return u - lastI * rk; }, 0.0, uHi, 5.0);
         lastI = 0.1;
@@ -439,17 +472,9 @@ Curve makeTriodeCurve (const TriodeSpec& s, TriodeInfo& info)
             gridDC = s.biasV;
         }
 
-        const double vk = cathodeV, rpk = rp * 1e-3, rf = s.followerOhms * 1e-3;
+        const double vk = cathodeV, rpk = rp * 1e-3;
         top = vk - gridDC;
         uHi = rs > 0 ? 60.0 : 30.0;
-        // The follower's cathode for its grid at vp: vk / Rf = its plate current + grid current.
-        const auto follower = [=, &lastK] (double vp)
-        {
-            lastK = solveRising ([&] (double k) {
-                return k / rf - 1e3 * (korenPlateCurrent (followerV - k, vp - k, p) + gridCurrent (vp - k));
-            }, 0.0, followerV, lastK);
-            return lastK;
-        };
         out = [=, &lastA] (double u)
         {
             const double vg = gridVoltage (gridDC + u, vk, rs);

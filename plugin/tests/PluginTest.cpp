@@ -190,8 +190,8 @@ int snapshots (const juce::File& folder)
     save ("plugin_window.png");
 
     // The same amp with a block selected, so the inspector shows its settings.
-    for (auto [index, name] : { std::pair { 4, "plugin_inspector_gain.png" }, std::pair { 6, "plugin_inspector_tonestack.png" },
-                                std::pair { 1, "plugin_inspector_eq.png" } })
+    for (auto [index, name] : { std::pair { 4, "plugin_inspector_gain.png" }, std::pair { 5, "plugin_inspector_tonestack.png" },
+                                std::pair { 6, "plugin_inspector_eq.png" } })
     {
         std::unique_ptr<juce::AudioProcessorEditor> editor (p->createEditor());
         auto* ed = dynamic_cast<CustomAmpEditor*> (editor.get());
@@ -519,7 +519,7 @@ int main (int argc, char* argv[])
         const auto before = levelLine();
         std::unique_ptr<juce::AudioProcessorEditor> editor (q->createEditor());
         auto* ed = dynamic_cast<CustomAmpEditor*> (editor.get());
-        ed->select ({ ed->getEditedPreset()["chain"], 6, false });  // the tone stack
+        ed->select ({ ed->getEditedPreset()["chain"], 5, false });  // the tone stack
         pump (50);
         auto* treble = findControl<juce::Slider> (*editor, "treble");
         check (treble != nullptr, "the tone stack's treble slider is there");
@@ -546,7 +546,7 @@ int main (int argc, char* argv[])
             }
 
             auto text = b->getPresetData();
-            text["chain"][6].getDynamicObject()->setProperty ("bass", 5.01);
+            text["chain"][5].getDynamicObject()->setProperty ("bass", 5.01);
             const auto edited = juce::JSON::toString (text, true);
             const auto ref = playNote (*a, 2.0, -1.0, {});
             const auto out = playNote (*b, 2.0, 0.5, [&b, edited] { b->setEditedPreset (edited); });
@@ -568,9 +568,9 @@ int main (int argc, char* argv[])
 
         // A new tone stack style without a mid knob: the mid settings must go, or the preset stops with an error.
         {
-            auto tone = ed->getEditedPreset()["chain"][6];
+            auto tone = ed->getEditedPreset()["chain"][5];
             tone.getDynamicObject()->setProperty ("mid", 7);
-            ed->select ({ ed->getEditedPreset()["chain"], 6, false });
+            ed->select ({ ed->getEditedPreset()["chain"], 5, false });
             pump (50);
             auto* style = findControl<juce::ComboBox> (*editor, "style");
             check (style != nullptr, "the tone stack's style menu is there");
@@ -583,7 +583,7 @@ int main (int argc, char* argv[])
 
                 pump (50);
                 waitForBuild (*q);
-                const auto now = q->getPresetData()["chain"][6];
+                const auto now = q->getPresetData()["chain"][5];
                 check (now["style"].toString() == "james" && ! now.hasProperty ("mid") && ! q->getStatus().isError,
                        "switching the tone stack to james removes its mid knob and builds: "
                            + q->getStatus().text.upToFirstOccurrenceOf ("\n", false, false));
@@ -598,7 +598,7 @@ int main (int argc, char* argv[])
         auto saved = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("custom_amp_saved.json");
         check (q->saveEditedPreset (saved) && ! q->isEdited() && q->getPresetFile() == saved, "Save as writes the file and watches it");
         juce::var reread;
-        check (juce::JSON::parse (saved.loadFileAsString(), reread).wasOk() && reread["chain"][6]["treble"].toString() == "9",
+        check (juce::JSON::parse (saved.loadFileAsString(), reread).wasOk() && reread["chain"][5]["treble"].toString() == "9",
                "the saved file has the change");
         saved.deleteFile();
     }
@@ -618,7 +618,7 @@ int main (int argc, char* argv[])
         const auto originalLevel = levelOf();
         std::unique_ptr<juce::AudioProcessorEditor> editor (q->createEditor());
         auto* ed = dynamic_cast<CustomAmpEditor*> (editor.get());
-        ed->select ({ ed->getEditedPreset()["chain"], 6, false });  // the tone stack
+        ed->select ({ ed->getEditedPreset()["chain"], 5, false });  // the tone stack
         pump (50);
 
         // A slider drag: many changes close together are one step.
@@ -635,9 +635,9 @@ int main (int argc, char* argv[])
         waitForBuild (*q);
         check (q->getPresetText() == original && q->getPresetSource() == "builtin:brit_800.json" && ! q->isEdited(),
                "one undo takes back the whole drag");
-        check (ed->getSelection().isValid() && ed->getSelection().index == 6, "the tone stack stays selected");
+        check (ed->getSelection().isValid() && ed->getSelection().index == 5, "the tone stack stays selected");
         auto* treble = findControl<juce::Slider> (*editor, "treble");
-        check (treble != nullptr && std::abs (treble->getValue() - (double) ed->getEditedPreset()["chain"][6]["treble"]) < 1e-9,
+        check (treble != nullptr && std::abs (treble->getValue() - (double) ed->getEditedPreset()["chain"][5]["treble"]) < 1e-9,
                "its slider shows the old value");
 
         q->redo();
@@ -653,7 +653,7 @@ int main (int argc, char* argv[])
 
         // An edit after undo throws the redo steps away.
         check (q->canRedo(), "redo is possible after undo");
-        ed->select ({ ed->getEditedPreset()["chain"], 6, false });
+        ed->select ({ ed->getEditedPreset()["chain"], 5, false });
         pump (50);
 
         if (auto* bass = findControl<juce::Slider> (*editor, "bass"))
@@ -694,20 +694,20 @@ int main (int argc, char* argv[])
         const auto firstLine = [&q] { return q->getStatus().text.upToFirstOccurrenceOf ("\n", false, false); };
 
         // The feedback loop (nfb: pi, pa). The copy's ids get a number; the first loop keeps its names.
-        selectAt (8);
+        selectAt (7);
         check (key ('d'), "Ctrl+D duplicates");
         waitForBuild (*q);
-        const auto copy = chain()[9];
-        check (chain().size() == 11 && copy["id"].toString() == "nfb_2" && copy["chain"][0]["id"].toString() == "pi_2"
+        const auto copy = chain()[8];
+        check (chain().size() == 10 && copy["id"].toString() == "nfb_2" && copy["chain"][0]["id"].toString() == "pi_2"
                    && copy["chain"][1]["id"].toString() == "pa_2",
                "the copy's ids get a number: " + copy["id"].toString() + ", " + copy["chain"][0]["id"].toString() + ", "
                    + copy["chain"][1]["id"].toString());
-        check (chain()[8]["chain"][1]["id"].toString() == "pa", "the first loop's power block is still pa");
+        check (chain()[7]["chain"][1]["id"].toString() == "pa", "the first loop's power block is still pa");
         check (! q->getStatus().isError, "the preset still builds: " + firstLine());
-        check (ed->getSelection().index == 9, "the copy is selected");
+        check (ed->getSelection().index == 8, "the copy is selected");
 
         // Copy the tone stack, paste it after the first block.
-        selectAt (6);
+        selectAt (5);
         bool copied = true, onClipboard = false;
 
         for (int i = 0; i < 100 && ! onClipboard; ++i, juce::Thread::sleep (20))  // it may be busy for a while: copy again every 0.5 s
@@ -743,28 +743,28 @@ int main (int argc, char* argv[])
             copy.getDynamicObject()->removeProperty ("id");
             return juce::JSON::toString (copy);
         };
-        check (chain().size() == 12 && withoutId (chain()[1]) == withoutId (chain()[7]) && chain()[1]["id"].toString() == "tone_2",
+        check (chain().size() == 11 && withoutId (chain()[1]) == withoutId (chain()[6]) && chain()[1]["id"].toString() == "tone_2",
                "the pasted block is the same as the copied one, with its own id: " + chain()[1]["id"].toString());
         check (ed->getSelection().index == 1, "the pasted block is selected");
 
-        check (key ('x') && chain().size() == 11, "Ctrl+X takes it out");
+        check (key ('x') && chain().size() == 10, "Ctrl+X takes it out");
         waitForBuild (*q);
         q->undo();
         waitForBuild (*q);
-        check (chain().size() == 12 && chain()[1]["type"].toString() == "tonestack", "undo puts it back");
+        check (chain().size() == 11 && chain()[1]["type"].toString() == "tonestack", "undo puts it back");
 
         // Nothing selected: paste at the end (an eq can go after the cab).
         int potIndex = -1;
 
         for (int i = 0; i < chain().size(); ++i)
-            if (chain()[i]["id"].toString() == "gain_pot")
+            if (chain()[i]["id"].toString() == "master")
                 potIndex = i;
 
         selectAt (potIndex);
         key ('c');
         ed->select ({});
         pump (50);
-        check (key ('v') && chain()[chain().size() - 1]["id"].toString() == "gain_pot_2", "with nothing selected it goes at the end");
+        check (key ('v') && chain()[chain().size() - 1]["id"].toString() == "master_2", "with nothing selected it goes at the end");
         waitForBuild (*q);
         check (! q->getStatus().isError, "and the preset builds: " + firstLine());
 
@@ -866,34 +866,34 @@ int main (int argc, char* argv[])
         };
 
         const auto before = ids (chain());
-        drag ("move", { chain(), 0, false }, chain(), 3);  // v1a to just above divider
+        drag ("move", { chain(), 0, false }, chain(), 3);  // v1a to just above the peaker
         waitForBuild (*q);
-        check (ids (chain()) == "gain_pot v1b v1a divider v2a cathode_follower tone master nfb ir" && q->isEdited() && ! q->getStatus().isError,
-               "dragging v1a above divider moves it there and builds: " + ids (chain()) + " (was " + before + ")");
+        check (ids (chain()) == "gain_pot v1b v1a peaker v2a tone master nfb ir" && q->isEdited() && ! q->getStatus().isError,
+               "dragging v1a above the peaker moves it there and builds: " + ids (chain()) + " (was " + before + ")");
         check (ed->getSelection().index == 2, "the moved block is selected");
 
         drag ("move", { chain(), 2, false }, chain(), 2);  // onto its own place
-        check (ids (chain()) == "gain_pot v1b v1a divider v2a cathode_follower tone master nfb ir", "dropping a block on its own place changes nothing");
+        check (ids (chain()) == "gain_pot v1b v1a peaker v2a tone master nfb ir", "dropping a block on its own place changes nothing");
 
-        const auto loop = chain()[8]["chain"];
-        drag ("move", { chain(), 9, false }, loop, 0);  // the cab into the feedback loop
-        check (ids (loop) == "pi pa" && chain().size() == 10, "the cab IR can not be dropped into the feedback loop: " + ids (loop));
-        drag ("move", { chain(), 8, false }, loop, 1);  // the loop into itself
-        check (ids (loop) == "pi pa" && chain().size() == 10, "the feedback loop can not be dropped into itself");
+        const auto loop = chain()[7]["chain"];
+        drag ("move", { chain(), 8, false }, loop, 0);  // the cab into the feedback loop
+        check (ids (loop) == "pi pa" && chain().size() == 9, "the cab IR can not be dropped into the feedback loop: " + ids (loop));
+        drag ("move", { chain(), 7, false }, loop, 1);  // the loop into itself
+        check (ids (loop) == "pi pa" && chain().size() == 9, "the feedback loop can not be dropped into itself");
 
-        drag ("move", { chain(), 7, false }, loop, 1);  // master into the loop, between pi and pa
+        drag ("move", { chain(), 6, false }, loop, 1);  // master into the loop, between pi and pa
         waitForBuild (*q);
-        const auto loopNow = chain()[7]["chain"];
-        check (ids (loopNow) == "pi master pa" && ids (chain()) == "gain_pot v1b v1a divider v2a cathode_follower tone nfb ir"
+        const auto loopNow = chain()[6]["chain"];
+        check (ids (loopNow) == "pi master pa" && ids (chain()) == "gain_pot v1b v1a peaker v2a tone nfb ir"
                    && ! q->getStatus().isError,
                "an eq can be dropped into the loop: " + ids (loopNow) + "; the chain " + ids (chain()));
 
         drag ("new:gate", {}, chain(), 0);  // a new gate from the palette, at the very start
         waitForBuild (*q);
-        check (chain()[0]["type"].toString() == "gate" && chain().size() == 10 && ed->getSelection().index == 0,
+        check (chain()[0]["type"].toString() == "gate" && chain().size() == 9 && ed->getSelection().index == 0,
                "a gate dragged from the palette lands at the start and is selected");
-        drag ("new:sag", {}, chain()[8]["chain"], 0);
-        check (chain()[8]["chain"].size() == 3, "a new sag can not be dropped into the loop");
+        drag ("new:sag", {}, chain()[7]["chain"], 0);
+        check (chain()[7]["chain"].size() == 3, "a new sag can not be dropped into the loop");
 
         q->undo();
         pump (50);
@@ -937,10 +937,13 @@ int main (int argc, char* argv[])
 
         check (total > 10 && same == total, "the shared panel cases give exactly their errors: " + juce::String (same) + " of " + juce::String (total));
 
-        const std::map<juce::String, int> knobCounts { { "brit_800.json", 6 }, { "brit_plexi.json", 6 }, { "brit_top_boost.json", 3 },
+        const std::map<juce::String, int> knobCounts { { "brit_800.json", 6 }, { "brit_plexi.json", 6 }, { "brit_top_boost.json", 4 },
                                                        { "clean.json", 5 }, { "crunch.json", 5 }, { "german_high_gain.json", 7 },
                                                        { "high_gain.json", 6 }, { "us_blackface_clean.json", 4 },
                                                        { "us_hotrod_lead.json", 8 }, { "us_modern_high_gain.json", 8 },
+                                                       { "original_octave_mirror.json", 6 }, { "original_starved_choir.json", 6 },
+                                                       { "original_little_iron.json", 5 }, { "original_swell_engine.json", 7 },
+                                                       { "original_differential_violin.json", 6 },
                                                        { "instrument_bass.json", 6 }, { "instrument_cello.json", 6 },
                                                        { "instrument_bowed_sitar.json", 7 }, { "instrument_bell_strings.json", 6 },
                                                        { "instrument_talking_guitar.json", 7 }, { "instrument_overtone_singer.json", 7 }, { "effect_strings.json", 4 },
@@ -972,23 +975,23 @@ int main (int argc, char* argv[])
         const auto knob = [&q] (int n) { return q->parameters.getParameter ("knob_" + juce::String (n)); };
         const auto position = [&knob] (int n) { return knob (n)->convertFrom0to1 (knob (n)->getValue()); };
         const auto chain = [&q] { return q->getPresetData()["chain"]; };
-        check (std::abs (position (1) - 7.0f) < 0.01f && std::abs (position (4) - 6.0f) < 0.01f && std::abs (position (5) - 5.0f) < 0.01f
-                   && std::abs (position (6) - 5.75f) < 0.01f,
-               "the knobs show the preset: Gain " + juce::String (position (1), 2) + " (-12 dB of -40..0), Treble "
-                   + juce::String (position (4), 2) + ", Presence " + juce::String (position (5), 2) + ", Master " + juce::String (position (6), 2));
+        check (std::abs (position (1) - 6.0f) < 0.01f && std::abs (position (4) - 5.0f) < 0.01f && std::abs (position (5) - 5.0f) < 0.01f
+                   && std::abs (position (6) - 3.5f) < 0.01f,
+               "the knobs show the preset: Gain " + juce::String (position (1), 2) + ", Treble " + juce::String (position (4), 2)
+                   + ", Presence " + juce::String (position (5), 2) + ", Master " + juce::String (position (6), 2) + " (-26 dB of -40..0)");
 
         knob (6)->setValueNotifyingHost (1.0f);  // Master to 10
-        knob (5)->setValueNotifyingHost (1.0f);  // Presence to 10 (its range runs backwards: 0 dB at 0, -12 dB at 10)
+        knob (5)->setValueNotifyingHost (1.0f);  // Presence to 10
         waitForBuild (*q);
-        check ((double) chain()[7]["level_db"] == 0.0 && (double) chain()[8]["path"][0]["gain_db"] == -12.0 && q->isEdited(),
-               "moving knobs from the DAW changes the preset: master " + chain()[7]["level_db"].toString() + " dB, presence band "
-                   + chain()[8]["path"][0]["gain_db"].toString() + " dB");
+        check ((double) chain()[6]["level_db"] == 0.0 && (double) chain()[7]["presence"] == 10.0 && q->isEdited(),
+               "moving knobs from the DAW changes the preset: master " + chain()[6]["level_db"].toString() + " dB, presence "
+                   + chain()[7]["presence"].toString());
         check (q->getStatus().text.contains ("level kept"), "and keeps the level");
 
         // A knob moved in small steps (like a drag or automation) is one undo step.
         q->undo();
         waitForBuild (*q);
-        const auto gainBefore = chain()[1]["level_db"].toString();
+        const auto gainBefore = chain()[1]["volume"].toString();
 
         for (float v = 0.75f; v <= 0.951f; v += 0.05f)
         {
@@ -997,12 +1000,22 @@ int main (int argc, char* argv[])
         }
 
         waitForBuild (*q);
-        const auto gainAfter = chain()[1]["level_db"].toString();
+        const auto gainAfter = chain()[1]["volume"].toString();
         q->undo();
         waitForBuild (*q);
-        check (gainAfter == "-2" && chain()[1]["level_db"].toString() == gainBefore && std::abs (position (1) - 7.0f) < 0.01f,
-               "a moving knob is one undo step: " + gainBefore + " dB -> " + gainAfter + " dB -> undo -> "
-                   + chain()[1]["level_db"].toString() + " dB, knob back at " + juce::String (position (1), 2));
+        check (gainAfter == "9.5" && chain()[1]["volume"].toString() == gainBefore && std::abs (position (1) - 6.0f) < 0.01f,
+               "a moving knob is one undo step: Gain " + gainBefore + " -> " + gainAfter + " -> undo -> "
+                   + chain()[1]["volume"].toString() + ", knob back at " + juce::String (position (1), 2));
+
+        // A knob whose range runs backwards (0 dB at 0, -12 dB at 10).
+        auto backwards = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("custom_amp_backwards.json");
+        backwards.replaceWithText (R"({ "name": "Backwards", "panel": [ { "label": "Cut", "block": "e", "setting": "level_db", "range": [0, -12] } ],
+                                       "chain": [ { "type": "eq", "id": "e" } ] })");
+        q->loadPresetFile (backwards);
+        waitForBuild (*q);
+        knob (1)->setValueNotifyingHost (1.0f);
+        waitForBuild (*q);
+        check ((double) chain()[0]["level_db"] == -12.0, "a knob with a backwards range: 10 writes " + chain()[0]["level_db"].toString() + " dB");
 
         // A preset without a panel: guessed knobs, and they work.
         auto noPanel = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("custom_amp_no_panel.json");
@@ -1171,33 +1184,33 @@ int main (int argc, char* argv[])
         view.setSignal (SignalView::Signal::sine, 220.0, 0.5);
         waitForSignals();
         const auto& traces = view.getTraces();
-        check (view.getProblem().isEmpty() && traces.size() == 14 && traces[10].name == "1. gain  pi" && traces[10].indent == 1
-                   && traces[11].name == "2. power  pa" && traces[12].name.contains ("supply of pa"),
-               "brit_800: the input, 12 blocks (the loop's two inside it) and pa's supply: " + juce::String ((int) traces.size()) + " strips"
+        check (view.getProblem().isEmpty() && traces.size() == 13 && traces[9].name == "1. gain  pi" && traces[9].indent == 1
+                   && traces[10].name == "2. power  pa" && traces[11].name.contains ("supply of pa"),
+               "brit_800: the input, 11 blocks (the loop's two inside it) and pa's supply: " + juce::String ((int) traces.size()) + " strips"
                    + (view.getProblem().isNotEmpty() ? ", " + view.getProblem() : juce::String()));
 
-        if (traces.size() == 14)
+        if (traces.size() == 13)
         {
             check (std::abs (traces[0].peak - 0.5f) < 0.005f && harmonic (traces[0], 220.0, 2) < 1e-4,
                    "the input is the sine: peak " + juce::String (traces[0].peak, 3) + " V, 2nd harmonic "
                        + juce::String (100.0 * harmonic (traces[0], 220.0, 2), 4) + "%");
             float lowest = 1.0f, highest = 0.0f;
 
-            for (auto v : traces[12].samples)
+            for (auto v : traces[11].samples)
             {
                 lowest = juce::jmin (lowest, v);
                 highest = juce::jmax (highest, v);
             }
 
-            check (traces[12].isUnit && lowest > 0.6f && lowest < 0.995f && highest <= 1.0f,
-                   "the supply strip is B+ / plate_v (80 ohm, 50 uF): " + juce::String (lowest, 3) + " to " + juce::String (highest, 3)
-                       + ", " + traces[12].summary);
-            const double inner = (double) traces[11].samples.size() / traces[11].rate;
-            check (traces[11].rate > 300000.0 && inner > 0.17 && traces[11].peak > 1.0f,
+            check (traces[11].isUnit && lowest > 0.6f && lowest < 0.995f && highest <= 1.0f,
+                   "the supply strip is B+ / plate_v (100 ohm, 50 uF): " + juce::String (lowest, 3) + " to " + juce::String (highest, 3)
+                       + ", " + traces[11].summary);
+            const double inner = (double) traces[10].samples.size() / traces[10].rate;
+            check (traces[10].rate > 300000.0 && inner > 0.17 && traces[10].peak > 1.0f,
                    "the power block inside the loop is recorded at the core rate: " + juce::String (inner, 3) + " s, peak "
-                       + juce::String (traces[11].peak, 1) + " V");
-            check (traces[10].inputs.size() == traces[10].samples.size() && traces[10].inputs.size() > 1000,
-                   "a block inside the loop has its inputs too (curve view): " + juce::String ((int) traces[10].inputs.size()) + " pairs");
+                       + juce::String (traces[10].peak, 1) + " V");
+            check (traces[9].inputs.size() == traces[9].samples.size() && traces[9].inputs.size() > 1000,
+                   "a block inside the loop has its inputs too (curve view): " + juce::String ((int) traces[9].inputs.size()) + " pairs");
 
             view.onSelect (traces[3].target);
             pump (50);

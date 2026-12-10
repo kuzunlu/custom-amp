@@ -1,0 +1,33 @@
+{
+  "name": "Original: Starved Choir (90 V preamp)",
+  "notes": "A NEW amp, designed here (2026-12-10). THE IDEA: run every preamp tube on only 90 V (about a third of normal) and the power tubes on 190 V through a weak rectifier tube and a small filter capacitor. A starved 12AX7 has little room to swing: it clips early and softly on both sides, its bias shifts quickly, and the whole supply sinks when you play: notes bloom, sputter and decay in a gated, 'dying battery' way, a choir of tired tubes. Turn the Starve knob (the rectifier tube's drop) up for more sag and sputter. THE CIRCUIT: V1 12AX7, 100k from 90 V, 1.5k with 22 uF; the 1M log volume; V2 100k from 90 V with 2.7k unbypassed (it is cut off early); V3 220k from 90 V, 1.5k with 1 uF, DC-coupled to a cathode follower; the American tone stack; a master; a 12AX7 long-tailed pair on 150 V; 2x EL84 on cathode bias (130 ohm, 50 uF) at 190 V into 8k, no feedback; a 5Y3-like rectifier (40 V drop at 100 mA, Child's law) and 150 ohm into 16 uF; the preamp follows the supply 150 ms behind; a small transformer (its core full below 90 Hz at full power) and a 10 inch speaker. Every tube stage INVERTS. All values are design choices (the rectifier's drop a rough 5Y3 figure).",
+  "panel": [
+    { "label": "Volume", "block": "vol", "setting": "volume", "range": [0, 10] },
+    { "label": "Bass", "block": "tone", "setting": "bass" },
+    { "label": "Middle", "block": "tone", "setting": "mid" },
+    { "label": "Treble", "block": "tone", "setting": "treble" },
+    { "label": "Starve", "block": "pa", "setting": "rectifier_drop_v", "range": [10, 60] },
+    { "label": "Master", "block": "master", "setting": "level_db", "range": [-40, 0] }
+  ],
+  "chain": [
+    { "type": "gain", "id": "v1", "curve": "triode", "tube": "12AX7", "plate_v": 90, "plate_ohms": 100e3, "cathode_ohms": 1500, "cathode_uf": 22,
+      "plate_volts": true, "invert": true, "coupling_nf": 0, "source_ohms": 68e3 },
+    { "type": "tonestack", "id": "vol", "style": "peaker_gain", "volume": 7, "source_ohms": 50e3, "load_ohms": 1e9,
+      "parts": { "C1": 22e-9, "R4": 0, "C4": 0, "R2": 1e6, "C2": 0, "C3": 60e-12 } },
+    { "type": "gain", "id": "v2", "curve": "triode", "tube": "12AX7", "plate_v": 90, "plate_ohms": 100e3, "cathode_ohms": 2700,
+      "plate_volts": true, "invert": true, "coupling_nf": 0, "source_ohms": 150e3, "bias_shift": 1, "shift_attack_ms": 100, "shift_release_ms": 25 },
+    { "type": "gain", "id": "v3", "curve": "triode", "tube": "12AX7", "plate_v": 90, "plate_ohms": 220e3, "cathode_ohms": 1500, "cathode_uf": 1,
+      "follower_ohms": 100e3, "follower_v": 90, "plate_volts": true, "invert": true, "coupling_nf": 22, "grid_ohms": 1e6, "source_ohms": 100e3,
+      "bias_shift": 1, "shift_attack_ms": 2.2 },
+    { "type": "tonestack", "id": "tone", "style": "american", "treble": 6, "mid": 4, "bass": 6, "source_ohms": 2000 },
+    { "type": "eq", "id": "master", "level_db": -6 },
+    { "type": "gain", "id": "pi", "curve": "triode", "tube": "12AX7", "plate_v": 150, "plate_ohms": 100e3, "other_plate_ohms": 100e3,
+      "tail_ohms": 1000, "tail_rest_ohms": 22e3, "tap_ohms": 0, "source_ohms": 50e3, "plate_volts": true, "coupling_nf": 22, "grid_ohms": 1e6,
+      "bias_shift": 1, "shift_attack_ms": 1.1 },
+    { "type": "power", "id": "pa", "tube": "EL84", "plate_v": 190, "cathode_ohms": 130, "cathode_uf": 50, "raa_ohms": 8000,
+      "coupling_nf": 22, "grid_ohms": 470e3, "supply_ohms": 150, "supply_uf": 16, "rectifier_drop_v": 40,
+      "preamp_targets": ["v1", "v2", "v3", "pi"], "preamp_filter_ms": 150, "transformer_low_hz": 20, "transformer_sat_hz": 90,
+      "speaker_hz": 120, "speaker_peak": 5, "speaker_q": 3, "speaker_rise_hz": 2500, "speaker_top": 4, "bias_shift": 1, "shift_attack_ms": 10 },
+    { "type": "ir", "file": "audio/fake_4x12.wav" }
+  ]
+}

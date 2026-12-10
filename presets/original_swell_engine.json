@@ -1,0 +1,39 @@
+{
+  "name": "Original: Swell Engine (breathing KT88)",
+  "notes": "A NEW amp, designed here (2026-12-10). THE IDEA: a big amp that BREATHES. Four KT88s on cathode bias, but with a huge capacitor across the cathode resistor (180 ohm x 1000 uF = 0.18 s, about 15 times a normal amp's), two rectifier tubes and a lowered mains voltage. A chord hits at full gain; then, over about a fifth of a second, the cathode charges up, the bias moves colder and the supply sinks, so the chord shrinks and darkens, and when you stop it all swells back: slow, audible compression, like an amp inhaling and exhaling. The Breath knob is the capacitor (bigger = slower). THE CIRCUIT: V1 12AX7 (100k from 360 V, 1.5k with 22 uF), the 1M log gain pot with a 470 pF bright cap, V2 (100k, 1.5k with 1 uF, DC-coupled to a cathode follower), the British tone stack, a master, a 12AX7 long-tailed pair with light negative feedback and presence, 4x KT88 at 480 V (screens 400 V) on ONE 180 ohm cathode resistor with 1000 uF (with the lowered mains and the rectifiers they idle at 400 V, the cathode at 33.7 V, 35 mA each in our model); two 5U4G-like rectifiers (22 V at 100 mA) and 75 ohm into 60 uF; mains at 0.88; the preamp follows the supply 300 ms behind; a closed 4x12. Every tube stage INVERTS. All values are design choices. MEASURED (no cab): a quiet 330 Hz tone right after 0.5 s of loud playing is 12.1 dB down, 0.9 dB down 0.1 s later and back by 0.3 s; with Breath at 100 uF it dips only 1.1 dB.",
+  "panel": [
+    { "label": "Gain", "block": "gain_pot", "setting": "volume", "range": [0, 10] },
+    { "label": "Bass", "block": "tone", "setting": "bass" },
+    { "label": "Middle", "block": "tone", "setting": "mid" },
+    { "label": "Treble", "block": "tone", "setting": "treble" },
+    { "label": "Presence", "block": "nfb", "setting": "presence", "range": [0, 10] },
+    { "label": "Breath", "block": "pa", "setting": "cathode_uf", "range": [100, 1000] },
+    { "label": "Master", "block": "master", "setting": "level_db", "range": [-40, 0] }
+  ],
+  "chain": [
+    { "type": "gain", "id": "v1", "curve": "triode", "tube": "12AX7", "plate_v": 360, "plate_ohms": 100e3, "cathode_ohms": 1500, "cathode_uf": 22,
+      "plate_volts": true, "invert": true, "coupling_nf": 0, "source_ohms": 68e3 },
+    { "type": "tonestack", "id": "gain_pot", "style": "peaker_gain", "volume": 6, "source_ohms": 38e3, "load_ohms": 1e9,
+      "parts": { "C1": 22e-9, "R4": 0, "C4": 0, "R2": 1e6, "C2": 470e-12, "C3": 149e-12 } },
+    { "type": "gain", "id": "v2", "curve": "triode", "tube": "12AX7", "plate_v": 360, "plate_ohms": 100e3, "cathode_ohms": 1500, "cathode_uf": 1,
+      "follower_ohms": 100e3, "follower_v": 360, "plate_volts": true, "invert": true, "coupling_nf": 0, "source_ohms": 150e3,
+      "bias_shift": 1, "shift_attack_ms": 300, "shift_release_ms": 25 },
+    { "type": "tonestack", "id": "tone", "style": "british", "treble": 5, "mid": 6, "bass": 6, "source_ohms": 600 },
+    { "type": "eq", "id": "master", "level_db": -24 },
+    {
+      "type": "feedback", "id": "nfb", "amount": 0.0763, "presence": 5, "feed_ohms": 100e3, "shunt_ohms": 4.7e3, "presence_nf": 100,
+      "presence_pot_ohms": 22e3,
+      "chain": [
+        { "type": "gain", "id": "pi", "curve": "triode", "tube": "12AX7", "plate_v": 400, "plate_ohms": 82e3, "other_plate_ohms": 100e3,
+          "tail_ohms": 470, "tail_rest_ohms": 14.49e3, "tap_ohms": 4.49e3, "source_ohms": 33e3, "plate_volts": true,
+          "coupling_nf": 22, "grid_ohms": 1e6, "bias_shift": 1, "shift_attack_ms": 0.7 },
+        { "type": "power", "id": "pa", "tube": "KT88", "plate_v": 480, "screen_v": 400, "cathode_ohms": 180, "cathode_uf": 1000,
+          "raa_ohms": 2000, "pairs": 2, "coupling_nf": 47, "grid_ohms": 270e3, "supply_ohms": 75, "supply_uf": 60, "rectifier_drop_v": 22,
+          "mains": 0.88, "preamp_targets": ["v1", "v2", "pi"], "preamp_filter_ms": 300, "transformer_sat_hz": 30,
+          "speaker_hz": 100, "speaker_peak": 3.125, "speaker_q": 2, "speaker_rise_hz": 2069, "speaker_top": 3.625,
+          "bias_shift": 1, "shift_attack_ms": 2.6 }
+      ]
+    },
+    { "type": "ir", "file": "audio/fake_4x12.wav" }
+  ]
+}

@@ -100,16 +100,35 @@ commit. (Checked: a 0.1 dB change of brit_800's master shows as -43 dB, so it fa
   (without the speaker load: lows -7.1); the old preset's 150 / 200 Hz "tight" high-passes were guesses the trace does not
   have. The TIGHT mod (V1A 470 nF, coupling 2.2 nF) moves it little (lows -0.3, 1.5-4 kHz +1.9 dB). Demos 94-99 in
   out/examples (old, rebuilt, tube rectifier, + spongy, gain 3, TIGHT).
-- **Amp-style presets** (`brit_plexi`, `brit_800`, `us_blackface_clean`, `us_modern_high_gain`,
-  `us_hotrod_lead`, `german_high_gain`, `brit_top_boost`): signal in volts all the way (DI peak 0.5 V =
-  a guitar), triode stages with `plate_volts`, phase inverter = one triode at -6 dB inside the feedback
-  loop with the power block. Each preset's `notes` lists what is from schematics and what is a guess.
-  Check the "peak after each block" levels when changing one: the phase inverter input must stay a few
-  volts for a clean amp (the blackface preset distorted 26% before its -18 dB "reverb_mixer" loss was added).
-  Brand names stay out of preset names. Phase inverter = one triode with `drive_db: -6` (each triode of a
-  long-tailed pair sees half the input: twice the headroom, same total gain), NOT `level_db: -6`.
-  Open question: the Plexi-style preset distorts ~32% even at 0.05 V input (preamp clean, phase inverter
-  gets ~17 V). Needs a real amp recording to decide if that is right.
+- **Amp-style presets, ALL REBUILT 2026-12-10 from their real circuits** (the user: "do the 1 [the other presets] and
+  then use your imagination to build various amplifiers"): signal in volts all the way (DI peak 0.5 V = a guitar), every
+  stage as its circuit (self bias, real followers, long-tailed pairs, real grid current through each grid's source
+  resistance, bias shifts from each capacitor's R and C, every tube stage inverted, the passive networks between stages as
+  tone-stack circuits), and each preset's notes say what is from the source, worked out, guessed, set like a tech would
+  (power tube bias: where the drawing's voltage runs our model's tubes over their rating, the bias is set for about 70%),
+  and not modelled. Sources and how close our DC points came:
+  `brit_800` = the 2203 (100 W now; the 2204 is the same preamp with two EL34s) from a netlist typed in from the maker's
+  drawings with a SPICE DC point (github.com/CatastrophicCoder/ampsim2, docs/CIRCUIT.md): V1a 298 / 2.53 V (SPICE 298.3 /
+  2.527), V1b 355 / 3.72 (354.75 / 3.717), V2a 233 / 1.41 (232.6 / 1.414), its follower 233.2 (233.14), the phase inverter 273
+  / 45.24 (272.6 / 45.25); its drawing's bias (-46.4 V) idles our EL34s at 59 mA (29 W, over 25 W; that project's EL34 fit:
+  28.8 mA), so -52 V = 35 mA. `brit_plexi` = the July 1970 drawing of the 100 W Super Lead (values from LiveWDF pull
+  request 99) + Rob Robinette's wiring (the 5k presence pot in the tail): jumpered channels as a split, each path its
+  volume + 470k mixer solved with the other mixer as its load (superposition); no master; it still saturates the power
+  stage at 0.05 V with both volumes at 7 (the open question stays: it needs a real recording). `us_blackface_clean` = the
+  AB763 Twin Reverb's Normal channel (Robinette's DIYLC layout: its labels read as PDF text with a ToUnicode decoder in
+  the scratchpad): -52 V bias from the layout (28 mA, 13 W: Fender-cool), 12AT7 pair with 22k tail and the 820 / 100 ohm
+  feedback; Volume -30 dB (at -22 dB a 0.5 V note saturated it). `us_hotrod_lead` = the SLO-100's overdrive channel from
+  ampbooks' and Robinette's stage-by-stage texts (the effects loop's -40.1 dB send and recovery stage included); stage 5
+  biases at 1.67 V (ampbooks 1.75), stage 4 at 188 / 1.40 V (ampbooks 177.5 / 1.5); its power section is the most guessed
+  (B+, bias, presence/depth values not published). `brit_top_boost` = the AC30 Top Boost from the maker's own scans (1974
+  SC/V/1313 and the 1971 sheet, read as images): 500 pF into the TB volume, the TB stage unbypassed, the vox circuit, Cut,
+  four EL84 on 47 ohm + 250 uF cathode bias: our cathode 10.6 V at idle (the 1971 sheet: 'quiescent 10 V'), 49 mA each, 324
+  V HT (1965 sheet: 320 V), about 35 W. `german_high_gain` stays a DESIGN (no schematic), now from the same real parts.
+  A phase inverter inside a feedback loop is the long-tailed pair (`tail_ohms`); the feedback `amount` is the divider at
+  the tail (feed into shunt, or into the presence pot) times 2 / the transformer's turns ratio / (|bias_v| / vmax): our
+  power block's output is in units where full output = |bias_v|. Phase inverters do NOT invert (a pair's output polarity
+  is arbitrary, and gain blocks in loops can not). Check the levels with `EngineTest levels` when changing one.
+  PluginTest finds brit_800's blocks by place (v1a, gain_pot, v1b, peaker, v2a, tone 5, master 6, nfb 7, ir 8).
 - **Power** (push-pull): grid A = `bias + sa + x`, grid B = `bias + sb - x`; each current from Koren's
   pentode model (`PENTODES`: kg1/kp FITTED to each datasheet's class A point, which they match exactly;
   my remembered Koren numbers for EL34/6L6 were 3-12% off). **Output transformer** (before the post filters): its
@@ -275,6 +294,34 @@ commit. (Checked: a 0.1 dB change of brit_800's master shows as -43 dB, so it fa
   (Le s || Rle, Rle = speaker_top - 0.8): the impedance levels off at speaker_top x nominal. 0 = the old pure inductor
   (bit-identical). Checked: 3.6 at 100 / 1k / 5k / 10k / 20k Hz: 11.01 -0.12 7.07 8.48 8.93 dB (theory the same within 0.01;
   without the limit 20 kHz is +17.3).
+- **More circuit parts (2026-12-10, for the rebuilds):** tonestack styles `peaker_gain` / `peaker` (circuit `volume_peaker`:
+  coupling C1, R1 to ground, the series "treble peaker" R4 || C4, the pot R2 with bright C2 (fixed at 10 in `peaker`: R2 is
+  then the grid leak), R3 || C5 to the grid, R5 and C3 from the grid to ground; a part at 0 is left out). A follower after an
+  UNBYPASSED stage (the 2203's V2a): the plate node is solved inside the cathode-current solve (only then: the rectifier
+  preset's cold clipper is unchanged). Feedback `presence` (0-10) with `feed_ohms`, `shunt_ohms`, `presence_nf`,
+  `presence_pot_ohms` and `presence_wiring`: "shunt" (2203: Z = R || (Rp + 1/sC)) or "tail" (old Marshall: the pot from
+  the feedback point to ground carrying the tail current, the capacitor from its wiper: Z = Rt + Rb || 1/sC), each one
+  first-order filter at the front of the path, normalized to 0 Hz. Style `vox` (the AC30's circuit: the BASS pot is a real
+  pot from the treble pot's bottom to ground, wiper to the second 22 nF and the 10k; most bass with the wiper at the ground
+  end; the older `top_boost` style wired it as a rheostat: not like the drawings, kept for compatibility) and `vox_cut`
+  (knob `cut`: a 250k audio pot as a rheostat + 4.7 nF between the grid lines; half-circuit R / 2 and 2C). Power
+  `cathode_ohms` / `cathode_uf` (cathode bias; `bias_v` then refused): vk0 solved at build (vk = Rk x all tubes' plate
+  current at -vk, plates and screens minus vk), then per sample vk -> Rk x draw with Rk C, its change added to both grids
+  like the tremolo (`cath`); off = + 0.0 (bit-identical); screen current left out (so a little hot). Checked (EngineTest
+  `voxPartsChecks`): vox bass 0 -> 10 at 100 Hz +15.5 dB, treble at 5 kHz +13.1; Cut 0 -> 10 -18.7 dB at 5 kHz, +0.9 at 200 Hz;
+  4x EL84 on 47 ohm at 320 V: 10.03 V = 47 x 213.2 mA (the 1971 drawing: 10 V); after 0.3 s loud a small tone -0.42 dB, back
+  after 0.5 s. A first vox version had the bass pot backwards (-15.5 dB): the check caught it.
+- **Original amps** (2026-12-10, `presets/original_*.json`, "Original: ...": designed here, every value a design choice,
+  each with a MEASURED claim in its notes; `originals_test.py` in the scratchpad rendered sines through them, no cab):
+  Octave Mirror (a push-push frequency doubler: two 12AU7s driven in antiphase, outputs added, so f (u) + f (-u) is even
+  and every odd harmonic cancels: with the plain path off the octave is the strongest, the note -36 dB; a Fundamental knob
+  blends it back; the shared plate load is not modelled), Starved Choir (90 V preamp, 190 V EL84s on cathode bias, a
+  5Y3-like rectifier and 16 uF: sags to 82%), Little Iron (6V6 pair, no feedback, a core full below 180 Hz and an 8 inch
+  speaker, a -20 dB divider before the phase inverter: harmonics' share at 0.05 / 0.2 / 0.5 V for a low E 17 / 38 / 38%, for 330 Hz 0.2 / 3.7 / 19%: the distortion follows the pitch; without the divider every soft note was 26%),
+  Swell Engine (4x KT88 on 180 ohm with 1000 uF, tube rectifiers, mains 0.88: a quiet tone after a loud burst -12.1 dB,
+  back in 0.3 s; Breath = the capacitor), Differential Violin (three 12AX7 long-tailed pairs as the preamp: 3rd harmonic
+  -15.7 dB, 2nd -33.8; played very hard the 27k tails make them clip a little lopsided). Demos 100-116 in out/examples
+  (each rebuilt amp OLD / REBUILT, then the originals).
 - **Tone stack styles `modern` and `bright_gain`** (2026-12-01): `modern` = circuit `fmv_presence`: fmv with the trace's
   red-channel values (680p, 20n, 20n, 220k, 1M, 25k, 47k) plus the PRESENCE network from the treble wiper to ground (R5
   22k, C4 3n, R6 25k x presence, linear, no taper setting): in modern mode the amp has no global feedback, so presence is in
